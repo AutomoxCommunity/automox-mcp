@@ -15,19 +15,19 @@ from ..client import AutomoxAPIError, AutomoxClient
 from ..utils.response import build_pagination_metadata
 
 _BASE = "/organizations/{org_uuid}/scan/device-settings"
-_READ_BASE = "/orgs/{org_id}/device-settings"
-
-# Value -> path slug of the per-value device list under os-patch.
-_OS_PATCH_SLUGS: dict[str, dict[str, str]] = {
-    "os-auto-update": {"KEEP": "keep", "DISABLED": "disabled", "ENABLED": "enabled"},
-    "windows-update-source": {"KEEP": "keep", "WINDOWS_UPDATE": "windows-update", "WSUS": "wsus"},
-}
 
 # Error code -> (retry class, what the caller should do).
 _ERROR_GUIDANCE: dict[str, tuple[str, str]] = {
-    "INVALID_SELECTION": ("no", "Fix the device lists: 1 to 500 distinct device UUIDs per half."),
+    "INVALID_SELECTION": (
+        "no",
+        "Fix the device lists: send add, remove or both, each 1 to 500 distinct device UUIDs.",
+    ),
     "SELECTION_OVERLAP": ("no", "A device is in both add and remove; list it in one only."),
-    "INVALID_VALUE": ("no", "The value does not fit the setting; check the value arguments."),
+    "INVALID_VALUE": (
+        "no",
+        "The value does not fit the setting, or, for a job with only remove devices, "
+        "is not one of the organization's values.",
+    ),
     "INVALID_QUERY": ("no", "Fix the setting, limit or cursor argument."),
     "JOB_NOT_FOUND": ("no", "No job with this id in the organization."),
     "SETTING_HAS_NO_VALUES": ("no", "os-auto-update has a fixed set of values; nothing to add."),
@@ -43,11 +43,6 @@ _ERROR_GUIDANCE: dict[str, tuple[str, str]] = {
         "The organization is deleted or locked. Ask an Automox administrator or "
         "support which; send again once a locked organization is unlocked.",
     ),
-    "VALUE_NOT_FOUND": (
-        "no",
-        "The value, or the WSUS server, is not one of the organization's values; "
-        "read them with get_device_setting_values.",
-    ),
     "ORG_NOT_OPEN": (
         "yes",
         "The organization is not ready for changes yet; retry later, and contact "
@@ -57,17 +52,12 @@ _ERROR_GUIDANCE: dict[str, tuple[str, str]] = {
 
 UNCLEAR_CREATE_NOTE = (
     "The job create returned no clear result, so a job may already have been "
-    "created. Do not resend it blindly: look for it with list_device_settings_jobs "
-    "(jobs still running), and since a finished job is not listed there, check with "
-    "list_devices_by_setting_value whether the devices already hold the value (and "
-    "the remove devices the organization's default). "
-    "Resending is safe only if no later job for the same setting has been sent "
-    "since; otherwise leave the devices that job shares out of the retry. Resend "
-    "with a new request_id."
+    "created; look for it with list_device_settings_jobs. Sending the same job "
+    "again is safe: both apply the same value and the newer one wins. If a later "
+    "job for the same setting has been sent since, a resend undoes that job on "
+    "every device the two share, so leave those devices out. Resend with a new "
+    "request_id."
 )
-
-# Fields of a device row worth returning; every row on a page holds the same value.
-_DEVICE_FIELDS = ("uuid", "name", "isOnline", "osFamily", "osName")
 
 
 class UnclearJobCreateError(AutomoxAPIError):
@@ -155,14 +145,15 @@ async def create_device_settings_job(
     *,
     org_uuid: str,
     setting: str,
-    add_device_uuids: list[str],
+    add_device_uuids: list[str] | None = None,
     remove_device_uuids: list[str] | None = None,
     interval_minutes: int | None = None,
     os_auto_update: str | None = None,
     windows_update_source: str | None = None,
     wsus_server_url: str | None = None,
 ) -> dict[str, Any]:
-    """Create an apply job that sets one setting on the devices in ``add``."""
+    """Create an apply job: devices in ``add`` take the value, devices in ``remove``
+    that hold it go back to the organization's default."""
     value = build_setting_value(
         setting,
         interval_minutes=interval_minutes,
@@ -170,11 +161,11 @@ async def create_device_settings_job(
         windows_update_source=windows_update_source,
         wsus_server_url=wsus_server_url,
     )
-    body: dict[str, Any] = {
-        "setting": setting,
-        "value": value,
-        "add": {"deviceUuids": add_device_uuids},
-    }
+    if not add_device_uuids and not remove_device_uuids:
+        raise ValueError("a job needs add_device_uuids, remove_device_uuids or both")
+    body: dict[str, Any] = {"setting": setting, "value": value}
+    if add_device_uuids:
+        body["add"] = {"deviceUuids": add_device_uuids}
     if remove_device_uuids:
         body["remove"] = {"deviceUuids": remove_device_uuids}
     try:
@@ -322,82 +313,6 @@ async def add_device_setting_value(
     return {"data": result, "metadata": {}}
 
 
-async def get_device_setting_values(
-    client: AutomoxClient, *, org_id: int, setting: str
-) -> dict[str, Any]:
-    """Read the organization's values for *setting*, each with its device count."""
-    group = "scan-interval" if setting == "scan-interval" else "os-patch"
-    try:
-        result = await client.get(f"{_READ_BASE.format(org_id=org_id)}/{group}")
-    except AutomoxAPIError as exc:
-        raise _with_guidance(exc) from exc
-    if isinstance(result, Mapping) and isinstance(result.get("wsusServers"), list):
-        # valueKey repeats serverUrl; dropping it keeps a long server list in budget.
-        result = {
-            **result,
-            "wsusServers": [
-                {k: v for k, v in row.items() if k != "valueKey"}
-                if isinstance(row, Mapping)
-                else row
-                for row in result["wsusServers"]
-            ],
-        }
-    return {"data": result, "metadata": {}}
-
-
-async def list_devices_by_setting_value(
-    client: AutomoxClient,
-    *,
-    org_id: int,
-    setting: str,
-    interval_minutes: int | None = None,
-    os_auto_update: str | None = None,
-    windows_update_source: str | None = None,
-    wsus_server_url: str | None = None,
-    page: int = 0,
-    limit: int = 50,
-) -> dict[str, Any]:
-    """List one page of the devices that hold one value of *setting*."""
-    value = build_setting_value(
-        setting,
-        interval_minutes=interval_minutes,
-        os_auto_update=os_auto_update,
-        windows_update_source=windows_update_source,
-        wsus_server_url=wsus_server_url,
-    )
-    base = _READ_BASE.format(org_id=org_id)
-    params: dict[str, Any] = {"page": page, "limit": limit}
-    if setting == "scan-interval":
-        path = f"{base}/scan-interval/{value['intervalMinutes']}/devices"
-    else:
-        chosen = str(os_auto_update if setting == "os-auto-update" else windows_update_source)
-        path = f"{base}/os-patch/{setting}/{_OS_PATCH_SLUGS[setting][chosen]}/devices"
-        if value.get("serverUrl"):
-            params["server"] = value["serverUrl"]
-    try:
-        result = await client.get(path, params=params)
-    except AutomoxAPIError as exc:
-        raise _with_guidance(exc) from exc
-    rows = result.get("data", []) if isinstance(result, Mapping) else []
-    devices = [
-        {key: row.get(key) for key in _DEVICE_FIELDS} for row in rows if isinstance(row, Mapping)
-    ]
-    total = result.get("total") if isinstance(result, Mapping) else None
-    if not isinstance(total, int) or isinstance(total, bool):
-        total = None
-    return {
-        "data": {"devices": devices},
-        "metadata": {
-            "pagination": build_pagination_metadata(
-                page=page,
-                page_size=limit,
-                total_elements=total,
-                has_more=None if total is not None else len(rows) >= limit,
-            ),
-        },
-    }
-
-
 __all__ = [
     "UNCLEAR_CREATE_NOTE",
     "UnclearJobCreateError",
@@ -405,8 +320,6 @@ __all__ = [
     "build_setting_value",
     "cancel_device_settings_job",
     "create_device_settings_job",
-    "get_device_setting_values",
     "get_device_settings_job",
     "list_device_settings_jobs",
-    "list_devices_by_setting_value",
 ]

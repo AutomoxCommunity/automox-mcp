@@ -33,6 +33,15 @@ JOB_ACCEPTED = {
     "createdAt": "2026-11-20T16:44:12.833Z",
 }
 
+REMOVE_ONLY_ACCEPTED = {
+    "jobId": JOB_ID,
+    "setting": "scan-interval",
+    "status": "PENDING",
+    "add": {"deviceCount": 0, "goneBeforeStart": 0},
+    "remove": {"deviceCount": 3, "goneBeforeStart": 0},
+    "createdAt": "2026-12-03T16:18:12.049Z",
+}
+
 JOB_COMPLETED = {
     "jobId": JOB_ID,
     "setting": "scan-interval",
@@ -184,12 +193,41 @@ async def test_create_job_omits_empty_remove() -> None:
 
 
 @pytest.mark.asyncio
+async def test_create_job_remove_only_sends_no_add_half() -> None:
+    client = StubClient(post_responses={f"{BASE}/jobs": [REMOVE_ONLY_ACCEPTED]})
+    result = await workflows.create_device_settings_job(
+        client,  # type: ignore[arg-type]
+        org_uuid=ORG_UUID,
+        setting="scan-interval",
+        interval_minutes=720,
+        remove_device_uuids=[DEVICE_A, DEVICE_B],
+    )
+    assert client.calls[0][2] == {
+        "setting": "scan-interval",
+        "value": {"intervalMinutes": 720},
+        "remove": {"deviceUuids": [DEVICE_A, DEVICE_B]},
+    }
+    assert result["data"] == REMOVE_ONLY_ACCEPTED
+
+
+@pytest.mark.asyncio
+async def test_create_job_without_devices_is_refused_before_sending() -> None:
+    client = StubClient()
+    with pytest.raises(ValueError, match="or both"):
+        await workflows.create_device_settings_job(
+            client,  # type: ignore[arg-type]
+            org_uuid=ORG_UUID,
+            setting="scan-interval",
+            interval_minutes=1440,
+        )
+    assert client.calls == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("status", [0, 200, 500, 502, 503, 504])
 async def test_create_job_unclear_result_warns_against_blind_resend(status: int) -> None:
     client = RaisingClient(AutomoxAPIError("boom", status_code=status))
-    with pytest.raises(
-        workflows.UnclearJobCreateError, match="list_devices_by_setting_value"
-    ) as info:
+    with pytest.raises(workflows.UnclearJobCreateError, match="list_device_settings_jobs") as info:
         await workflows.create_device_settings_job(
             client,  # type: ignore[arg-type]
             org_uuid=ORG_UUID,
@@ -476,245 +514,12 @@ async def test_group_create_other_error_unchanged() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Per-value reads
-# ---------------------------------------------------------------------------
-
-READ_BASE = "/orgs/42/device-settings"
-WSUS_URL = "http://wsus.example.test:8530"
-
-SCAN_INTERVAL_VALUES = {
-    "defaultIntervalMinutes": 1440,
-    "values": [
-        {
-            "intervalMinutes": 720,
-            "deviceCount": 0,
-            "dateUpdated": "2026-11-11T23:37:12Z",
-            "isDefault": False,
-        },
-        {
-            "intervalMinutes": 1440,
-            "deviceCount": 3,
-            "dateUpdated": "2026-11-12T18:17:22Z",
-            "isDefault": True,
-        },
-    ],
-}
-
-OS_PATCH_VALUES = {
-    "defaults": {"osAutoUpdate": {"state": "KEEP"}, "windowsUpdateSource": {"state": "KEEP"}},
-    "osAutoUpdate": [
-        {"value": {"state": "KEEP"}, "deviceCount": 3, "dateUpdated": None, "isDefault": True},
-    ],
-    "windowsUpdateSource": [
-        {"value": {"state": "KEEP"}, "deviceCount": 2, "dateUpdated": None, "isDefault": True},
-    ],
-    "wsusServers": [
-        {
-            "serverUrl": WSUS_URL,
-            "valueKey": WSUS_URL,
-            "deviceCount": 1,
-            "dateUpdated": "2026-11-12T18:19:05Z",
-            "isDefault": False,
-        },
-    ],
-}
-
-
-def _device_page(total: int, page: int, limit: int) -> dict[str, Any]:
-    return {
-        "data": [
-            {
-                "id": 1001,
-                "uuid": DEVICE_A,
-                "name": "host-a",
-                "ipAddress": "",
-                "isOnline": False,
-                "osFamily": "Windows",
-                "osName": "10 Enterprise",
-                "group": {"id": 7, "name": "", "color": "#059F1D"},
-                "tags": [],
-                "osAutoUpdate": {"state": "KEEP"},
-                "windowsUpdateSource": {"managed": True, "serverUrl": WSUS_URL},
-            }
-        ],
-        "total": total,
-        "page": page,
-        "limit": limit,
-    }
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("setting", "path", "payload"),
-    [
-        ("scan-interval", f"{READ_BASE}/scan-interval", SCAN_INTERVAL_VALUES),
-        ("os-auto-update", f"{READ_BASE}/os-patch", OS_PATCH_VALUES),
-        ("windows-update-source", f"{READ_BASE}/os-patch", OS_PATCH_VALUES),
-    ],
-)
-async def test_get_values_reads_route_for_setting(setting: str, path: str, payload: Any) -> None:
-    client = StubClient(get_responses={path: [payload]})
-    result = await workflows.get_device_setting_values(client, org_id=42, setting=setting)  # type: ignore[arg-type]
-    assert client.calls == [("GET", path, None)]
-    expected = dict(payload)
-    if "wsusServers" in expected:
-        expected["wsusServers"] = [
-            {k: v for k, v in row.items() if k != "valueKey"} for row in expected["wsusServers"]
-        ]
-    assert result["data"] == expected
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("kwargs", "path", "params"),
-    [
-        (
-            {"setting": "scan-interval", "interval_minutes": 720},
-            f"{READ_BASE}/scan-interval/720/devices",
-            {"page": 0, "limit": 50},
-        ),
-        (
-            {"setting": "os-auto-update", "os_auto_update": "ENABLED"},
-            f"{READ_BASE}/os-patch/os-auto-update/enabled/devices",
-            {"page": 0, "limit": 50},
-        ),
-        (
-            {"setting": "windows-update-source", "windows_update_source": "WINDOWS_UPDATE"},
-            f"{READ_BASE}/os-patch/windows-update-source/windows-update/devices",
-            {"page": 0, "limit": 50},
-        ),
-        (
-            {
-                "setting": "windows-update-source",
-                "windows_update_source": "WSUS",
-                "wsus_server_url": WSUS_URL,
-            },
-            f"{READ_BASE}/os-patch/windows-update-source/wsus/devices",
-            {"page": 0, "limit": 50, "server": WSUS_URL},
-        ),
-    ],
-)
-async def test_list_devices_builds_path_for_value(
-    kwargs: dict[str, Any], path: str, params: dict[str, Any]
-) -> None:
-    client = StubClient(get_responses={path: [_device_page(1, 0, 100)]})
-    result = await workflows.list_devices_by_setting_value(client, org_id=42, **kwargs)  # type: ignore[arg-type]
-    assert client.calls == [("GET", path, params)]
-    assert result["data"]["devices"][0]["uuid"] == DEVICE_A
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("total", "page", "limit", "has_more"),
-    [(5, 0, 2, True), (5, 2, 2, False), (4, 1, 2, False), (0, 0, 50, False)],
-)
-async def test_list_devices_reports_completion(
-    total: int, page: int, limit: int, has_more: bool
-) -> None:
-    path = f"{READ_BASE}/scan-interval/1440/devices"
-    client = StubClient(get_responses={path: [_device_page(total, page, limit)]})
-    result = await workflows.list_devices_by_setting_value(
-        client,  # type: ignore[arg-type]
-        org_id=42,
-        setting="scan-interval",
-        interval_minutes=1440,
-        page=page,
-        limit=limit,
-    )
-    pagination = result["metadata"]["pagination"]
-    assert pagination["total_elements"] == total
-    assert (pagination["page"], pagination["page_size"]) == (page, limit)
-    assert pagination["has_more"] is has_more
-
-
-@pytest.mark.asyncio
-async def test_list_devices_returns_only_targeting_fields() -> None:
-    path = f"{READ_BASE}/scan-interval/1440/devices"
-    client = StubClient(get_responses={path: [_device_page(1, 0, 50)]})
-    result = await workflows.list_devices_by_setting_value(
-        client,  # type: ignore[arg-type]
-        org_id=42,
-        setting="scan-interval",
-        interval_minutes=1440,
-    )
-    assert result["data"]["devices"] == [
-        {
-            "uuid": DEVICE_A,
-            "name": "host-a",
-            "isOnline": False,
-            "osFamily": "Windows",
-            "osName": "10 Enterprise",
-        }
-    ]
-    assert client.calls[0][2] == {"page": 0, "limit": 50}
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(("limit", "has_more"), [(1, True), (2, False)])
-async def test_list_devices_without_total_uses_page_fill(limit: int, has_more: bool) -> None:
-    path = f"{READ_BASE}/scan-interval/1440/devices"
-    page = _device_page(1, 0, limit)
-    del page["total"]
-    client = StubClient(get_responses={path: [page]})
-    result = await workflows.list_devices_by_setting_value(
-        client,  # type: ignore[arg-type]
-        org_id=42,
-        setting="scan-interval",
-        interval_minutes=1440,
-        limit=limit,
-    )
-    assert "total_elements" not in result["metadata"]["pagination"]
-    assert result["metadata"]["pagination"]["has_more"] is has_more
-
-
-@pytest.mark.asyncio
-async def test_list_devices_unknown_value_keeps_code() -> None:
-    exc = AutomoxAPIError(
-        "automox API error",
-        404,
-        {
-            "errors": ["This scan interval is not configured for the organization."],
-            "code": "VALUE_NOT_FOUND",
-        },
-    )
-    with pytest.raises(AutomoxAPIError) as info:
-        await workflows.list_devices_by_setting_value(
-            RaisingClient(exc),  # type: ignore[arg-type]
-            org_id=42,
-            setting="scan-interval",
-            interval_minutes=9999,
-        )
-    assert "[code=VALUE_NOT_FOUND, retry=no]" in str(info.value)
-    assert "get_device_setting_values" in str(info.value)
-
-
-@pytest.mark.asyncio
-async def test_get_values_group_owned_org_points_to_group_tool() -> None:
-    exc = AutomoxAPIError(
-        "automox API error",
-        409,
-        {
-            "errors": ["This organization's devices do not own their settings."],
-            "code": "ORG_NOT_DEVICE_OWNED",
-        },
-    )
-    with pytest.raises(AutomoxAPIError, match="update_server_group"):
-        await workflows.get_device_setting_values(
-            RaisingClient(exc),  # type: ignore[arg-type]
-            org_id=42,
-            setting="scan-interval",
-        )
-
-
-# ---------------------------------------------------------------------------
 # Tools: registration and parameter validation
 # ---------------------------------------------------------------------------
 
 _READ_TOOLS = {
     "list_device_settings_jobs",
     "get_device_settings_job",
-    "get_device_setting_values",
-    "list_devices_by_setting_value",
 }
 _WRITE_TOOLS = {
     "create_device_settings_job",
@@ -751,8 +556,6 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "list_device_settings_jobs",
         "cancel_device_settings_job",
         "add_device_setting_value",
-        "get_device_setting_values",
-        "list_devices_by_setting_value",
     ):
         monkeypatch.setattr(device_settings_tools.workflows, name, fake(name))
     return calls
@@ -782,7 +585,9 @@ async def test_create_tool_builds_value_and_uses_client_org(recorded: dict[str, 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"add_device_uuids": []}, "1 to 500"),
+        ({"add_device_uuids": []}, "add_device_uuids, remove_device_uuids or both"),
+        ({}, "add_device_uuids, remove_device_uuids or both"),
+        ({"remove_device_uuids": [DEVICE_A, DEVICE_A]}, "more than once"),
         (
             {"add_device_uuids": [f"{i:08x}-0000-4000-8000-000000000000" for i in range(501)]},
             "1 to 500",
@@ -855,55 +660,16 @@ async def test_add_value_tool_validation(
 
 
 @pytest.mark.asyncio
-async def test_value_read_tools_use_client_org_id(recorded: dict[str, Any]) -> None:
-    server = _register()
-    await server.tools["get_device_setting_values"](setting="os-auto-update")
-    await server.tools["list_devices_by_setting_value"](
+async def test_create_tool_accepts_remove_only(recorded: dict[str, Any]) -> None:
+    await _register().tools["create_device_settings_job"](
         setting="windows-update-source",
-        windows_update_source="WSUS",
-        wsus_server_url=WSUS_URL,
-        page=2,
-        limit=50,
+        windows_update_source="WINDOWS_UPDATE",
+        add_device_uuids=[],
+        remove_device_uuids=[DEVICE_B],
     )
-    assert recorded["get_device_setting_values"] == {"org_id": 42, "setting": "os-auto-update"}
-    assert recorded["list_devices_by_setting_value"] == {
-        "org_id": 42,
-        "setting": "windows-update-source",
-        "windows_update_source": "WSUS",
-        "wsus_server_url": WSUS_URL,
-        "page": 2,
-        "limit": 50,
-    }
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"setting": "scan-interval", "interval_minutes": 1440, "limit": 51},
-        {"setting": "scan-interval", "interval_minutes": 1440, "page": -1},
-        {"setting": "scan-interval"},
-        {"setting": "windows-update-source", "windows_update_source": "WSUS"},
-        {"setting": "os-auto-update", "os_auto_update": "KEEP", "interval_minutes": 60},
-    ],
-)
-async def test_list_devices_tool_rejects_bad_input(
-    recorded: dict[str, Any], kwargs: dict[str, Any]
-) -> None:
-    with pytest.raises(ToolError):
-        await _register().tools["list_devices_by_setting_value"](**kwargs)
-    assert "list_devices_by_setting_value" not in recorded
-
-
-@pytest.mark.asyncio
-async def test_value_read_tools_accept_explicit_org_id(recorded: dict[str, Any]) -> None:
-    server = _register()
-    await server.tools["get_device_setting_values"](setting="scan-interval", org_id=7)
-    await server.tools["list_devices_by_setting_value"](
-        setting="scan-interval", interval_minutes=1440, org_id=7
-    )
-    assert recorded["get_device_setting_values"]["org_id"] == 7
-    assert recorded["list_devices_by_setting_value"]["org_id"] == 7
+    sent = recorded["create_device_settings_job"]
+    assert "add_device_uuids" not in sent
+    assert sent["remove_device_uuids"] == [DEVICE_B]
 
 
 @pytest.mark.asyncio
@@ -940,7 +706,7 @@ async def test_unclear_create_answers_resend_without_sending() -> None:
     again = await tool(**_CREATE_ARGS, request_id="unclear-create-1")
     assert len(client.calls) == 1
     assert again["data"] == {"jobId": None, "unclear": True}
-    assert "list_devices_by_setting_value" in again["metadata"]["note"]
+    assert "list_device_settings_jobs" in again["metadata"]["note"]
 
 
 @pytest.mark.asyncio
@@ -1017,19 +783,6 @@ async def test_create_that_fails_after_the_job_answers_keeps_request_id(
     again = await tool(**_CREATE_ARGS, request_id="answered-create-1")
     assert [c[0] for c in client.calls] == ["POST"]
     assert again["data"]["unclear"] is True
-
-
-@pytest.mark.asyncio
-async def test_list_devices_tool_accepts_long_existing_wsus_server(
-    recorded: dict[str, Any],
-) -> None:
-    url = "https://" + "w" * 120 + ".example.com"
-    await _register().tools["list_devices_by_setting_value"](
-        setting="windows-update-source",
-        windows_update_source="WSUS",
-        wsus_server_url=f"  {url} ",
-    )
-    assert recorded["list_devices_by_setting_value"]["wsus_server_url"] == url
 
 
 @pytest.mark.asyncio
@@ -1113,22 +866,3 @@ async def test_unclear_cancel_says_resending_is_safe(status: int) -> None:
             org_uuid=ORG_UUID,
             job_id=JOB_ID,
         )
-
-
-@pytest.mark.asyncio
-async def test_get_values_keeps_wsus_server_url() -> None:
-    path = f"{READ_BASE}/os-patch"
-    client = StubClient(get_responses={path: [OS_PATCH_VALUES]})
-    result = await workflows.get_device_setting_values(
-        client,  # type: ignore[arg-type]
-        org_id=42,
-        setting="windows-update-source",
-    )
-    assert result["data"]["wsusServers"] == [
-        {
-            "serverUrl": WSUS_URL,
-            "deviceCount": 1,
-            "dateUpdated": "2026-11-12T18:19:05Z",
-            "isDefault": False,
-        }
-    ]

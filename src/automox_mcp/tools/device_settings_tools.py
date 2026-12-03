@@ -8,11 +8,11 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastmcp import FastMCP
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from .. import workflows
 from ..client import AutomoxAPIError, AutomoxClient
-from ..schemas import ForbidExtraModel, OrgIdRequiredMixin
+from ..schemas import ForbidExtraModel
 from ..utils.tooling import (
     call_tool_workflow,
     check_idempotency,
@@ -25,7 +25,6 @@ OsAutoUpdate = Literal["ENABLED", "DISABLED", "KEEP"]
 WindowsUpdateSource = Literal["KEEP", "WINDOWS_UPDATE", "WSUS"]
 
 _MAX_DEVICES = 500
-_MAX_PAGE_LIMIT = 50
 _MAX_JOBS_LIMIT = 15
 # RFC 9562 defines UUID versions 1 to 8.
 _UUID_VERSIONS = range(1, 9)
@@ -94,23 +93,20 @@ class _SettingValueFields(ForbidExtraModel):
 
 class CreateDeviceSettingsJobParams(_SettingValueFields):
     org_uuid: UUID
-    add_device_uuids: list[UUID]
+    add_device_uuids: list[UUID] | None = None
     remove_device_uuids: list[UUID] | None = None
 
-    @field_validator("add_device_uuids")
+    @field_validator("add_device_uuids", "remove_device_uuids")
     @classmethod
-    def _check_add(cls, value: list[UUID]) -> list[UUID]:
-        return _check_device_uuids(value, "add_device_uuids")
-
-    @field_validator("remove_device_uuids")
-    @classmethod
-    def _check_remove(cls, value: list[UUID] | None) -> list[UUID] | None:
-        # An empty remove list means no remove half.
-        return _check_device_uuids(value, "remove_device_uuids") if value else None
+    def _check_half(cls, value: list[UUID] | None, info: ValidationInfo) -> list[UUID] | None:
+        # An empty list means no such half.
+        return _check_device_uuids(value, str(info.field_name)) if value else None
 
     @model_validator(mode="after")
     def _check_halves(self) -> CreateDeviceSettingsJobParams:
-        if self.remove_device_uuids and set(self.add_device_uuids) & set(self.remove_device_uuids):
+        if not self.add_device_uuids and not self.remove_device_uuids:
+            raise ValueError("a job needs add_device_uuids, remove_device_uuids or both")
+        if set(self.add_device_uuids or ()) & set(self.remove_device_uuids or ()):
             raise ValueError("a device is in both add_device_uuids and remove_device_uuids")
         return self
 
@@ -151,17 +147,6 @@ class AddDeviceSettingValueParams(ForbidExtraModel):
         elif not self.wsus_server_url or self.interval_minutes is not None:
             raise ValueError("windows-update-source takes wsus_server_url only")
         return self
-
-
-class GetDeviceSettingValuesParams(OrgIdRequiredMixin, ForbidExtraModel):
-    setting: SettingName
-
-
-class ListDevicesBySettingValueParams(OrgIdRequiredMixin, _SettingValueFields):
-    # A server the organization already holds may be longer than a new one may be.
-    wsus_server_url: str | None = Field(None, min_length=1, max_length=2048)
-    page: int = Field(0, ge=0)
-    limit: int = Field(50, ge=1, le=_MAX_PAGE_LIMIT)
 
 
 def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient) -> None:
@@ -231,111 +216,34 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             dump_mode="json",
         )
 
-    @server.tool(
-        name="get_device_setting_values",
-        description=(
-            "Read the values an organization has for a device setting, each with how "
-            "many devices hold it, and which value is the default. setting=scan-interval "
-            "returns intervals in minutes; os-auto-update or windows-update-source "
-            "returns both OS patch settings and the WSUS servers. Use a value from here "
-            "in list_devices_by_setting_value or create_device_settings_job. If "
-            "metadata.truncated is true, some values were left out of the answer. org_id "
-            "defaults to the configured organization. " + _OWNERSHIP_NOTE
-        ),
-        annotations={
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-    )
-    async def get_device_setting_values(
-        setting: SettingName,
-        org_id: int | None = None,
-    ) -> dict[str, Any]:
-        return await call_tool_workflow(
-            client,
-            workflows.get_device_setting_values,
-            {"setting": setting, "org_id": org_id},
-            params_model=GetDeviceSettingValuesParams,
-        )
-
-    @server.tool(
-        name="list_devices_by_setting_value",
-        description=(
-            "List the devices that hold one value of a device setting, one page at a "
-            "time (page from 0, limit 1 to 50, default 50), each with its uuid for "
-            "create_device_settings_job. Give the value the same way as "
-            "create_device_settings_job: interval_minutes, os_auto_update, or "
-            "windows_update_source (with wsus_server_url for WSUS). Page until "
-            "metadata.pagination.has_more is false, and read every page before sending "
-            "a job: a job, yours or one from the console, moves devices off this list "
-            "and shifts later pages. If metadata.truncated is true the page was cut to "
-            "fit the response size; start again from page 0 with a smaller limit. Pass "
-            "the same organization's org_uuid to create_device_settings_job. A value "
-            "or WSUS server that is not one of the organization's values returns "
-            "VALUE_NOT_FOUND. org_id defaults to the configured organization. " + _OWNERSHIP_NOTE
-        ),
-        annotations={
-            "readOnlyHint": True,
-            "destructiveHint": False,
-            "idempotentHint": True,
-            "openWorldHint": True,
-        },
-    )
-    async def list_devices_by_setting_value(
-        setting: SettingName,
-        interval_minutes: int | None = None,
-        os_auto_update: OsAutoUpdate | None = None,
-        windows_update_source: WindowsUpdateSource | None = None,
-        wsus_server_url: str | None = None,
-        page: int = 0,
-        limit: int = 50,
-        org_id: int | None = None,
-    ) -> dict[str, Any]:
-        params = {
-            "org_id": org_id,
-            "setting": setting,
-            "interval_minutes": interval_minutes,
-            "os_auto_update": os_auto_update,
-            "windows_update_source": windows_update_source,
-            "wsus_server_url": wsus_server_url,
-            "page": page,
-            "limit": limit,
-        }
-        return await call_tool_workflow(
-            client,
-            workflows.list_devices_by_setting_value,
-            params,
-            params_model=ListDevicesBySettingValueParams,
-        )
-
     if read_only:
         return
 
     @server.tool(
         name="create_device_settings_job",
         description=(
-            "Change one device setting on up to 500 devices, as a background job. "
+            "Change one device setting on devices, as a background job. "
             "setting=scan-interval takes interval_minutes (whole hours, 240 to 1440, "
-            "for new values); os-auto-update takes os_auto_update ENABLED, DISABLED "
-            "or KEEP (leave the device's own setting); windows-update-source takes "
-            "windows_update_source KEEP, WINDOWS_UPDATE or WSUS (with "
-            "wsus_server_url, at most 100 characters, so a longer server the organization "
-            "holds cannot be used in a job; copy serverUrl exactly as listed by "
-            "get_device_setting_values, since a server not in that list is added to the "
-            "organization's values for good). add_device_uuids get the value; devices in the "
-            "optional remove_device_uuids that have this value go back to the "
-            "organization's default. The newest job for a setting wins on every "
-            "device it shares with an earlier job. A job does not keep the devices' "
-            "earlier values: take add_device_uuids from one list_devices_by_setting_value "
-            "listing, so they all share one earlier value and one job with that value "
-            "undoes it. Returns a jobId: poll "
-            "get_device_settings_job. Use the org_uuid of the organization the devices "
-            "were listed in. If the call fails with no clear result, a job may exist: "
-            "follow the error's checks, then send it with a new request_id (a resend "
-            "with the same request_id is answered with unclear: true, or duplicate: "
-            "true while the first call still runs, and is not sent). " + _OWNERSHIP_NOTE
+            "for a value the organization does not have yet); os-auto-update takes "
+            "os_auto_update ENABLED, DISABLED or KEEP (leave the device's own "
+            "setting); windows-update-source takes windows_update_source KEEP, "
+            "WINDOWS_UPDATE or WSUS (with wsus_server_url, at most 100 characters). "
+            "Devices in add_device_uuids get the value; devices in remove_device_uuids "
+            "that hold the value go back to the organization's default, and the others "
+            "are left as they are. Send either list or both: 1 to 500 device uuids each "
+            "(the uuid field of list_devices), no device in both. A job with only "
+            "remove_device_uuids must name a value the organization already has. With "
+            "add_device_uuids, a scan interval or WSUS server the organization does not "
+            "have yet is added to its values for good (values cannot be removed through "
+            "the API), so check a WSUS URL before sending it. The newest job for a "
+            "setting wins on every device it shares with an earlier job. A job does not "
+            "keep the devices' earlier values, so undo it with another job: the earlier "
+            "value in add_device_uuids, or this value in remove_device_uuids to send the "
+            "devices back to the default. Returns a jobId: poll get_device_settings_job. "
+            "If the call fails with no clear result, a job may exist: follow the "
+            "error's checks, then send it with a new request_id (a resend with the "
+            "same request_id is answered with unclear: true, or duplicate: true while "
+            "the first call still runs, and is not sent). " + _OWNERSHIP_NOTE
         ),
         annotations={
             "readOnlyHint": False,
@@ -346,7 +254,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
     )
     async def create_device_settings_job(
         setting: SettingName,
-        add_device_uuids: list[str],
+        add_device_uuids: list[str] | None = None,
         interval_minutes: int | None = None,
         os_auto_update: OsAutoUpdate | None = None,
         windows_update_source: WindowsUpdateSource | None = None,
@@ -449,7 +357,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "Add a scan interval (interval_minutes: 240 to 1440, a multiple of 60) or "
             "a WSUS server (setting=windows-update-source, wsus_server_url) to the "
             "organization's list of values, without applying it to any device. Not "
-            "needed before create_device_settings_job, which adds a new WSUS server "
+            "needed before create_device_settings_job, which adds a new value "
             "itself. Values cannot be removed through the API. An existing value "
             "returns VALUE_EXISTS. " + _OWNERSHIP_NOTE
         ),

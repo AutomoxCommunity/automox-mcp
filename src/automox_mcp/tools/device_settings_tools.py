@@ -68,6 +68,13 @@ def _strip(value: Any) -> Any:
     return value.strip() if isinstance(value, str) else value
 
 
+def _no_bool(value: Any) -> Any:
+    # A bool is an int to pydantic, so True would be sent as 1 minute.
+    if isinstance(value, bool):
+        raise ValueError("interval_minutes must be a number of minutes")
+    return value
+
+
 class _SettingValueFields(ForbidExtraModel):
     """One value of one setting, given as flat arguments."""
 
@@ -78,6 +85,7 @@ class _SettingValueFields(ForbidExtraModel):
     wsus_server_url: str | None = Field(None, min_length=1, max_length=100)
 
     _strip_url = field_validator("wsus_server_url", mode="before")(_strip)
+    _check_minutes = field_validator("interval_minutes", mode="before")(_no_bool)
 
     @model_validator(mode="after")
     def _check_setting_value(self) -> _SettingValueFields:
@@ -138,6 +146,7 @@ class AddDeviceSettingValueParams(ForbidExtraModel):
     wsus_server_url: str | None = Field(None, min_length=1, max_length=100)
 
     _strip_url = field_validator("wsus_server_url", mode="before")(_strip)
+    _check_minutes = field_validator("interval_minutes", mode="before")(_no_bool)
 
     @model_validator(mode="after")
     def _check_value(self) -> AddDeviceSettingValueParams:

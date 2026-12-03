@@ -264,7 +264,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "per-domain counts) and alias/cross-listing metadata; pass "
             "list_all_tools=true for a flat deduplicated tool list. "
             "Valid domains: devices, device_search, policies, policy_history, "
-            "patches, groups, events, reports, audit, webhooks, worklets, "
+            "patches, groups, device_settings, events, reports, audit, webhooks, worklets, "
             "data_extracts, vuln_sync, account, compound, policy_windows, splashtop. "
             "This directory excludes discover_capabilities itself."
         ),

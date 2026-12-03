@@ -867,3 +867,14 @@ async def test_error_without_guidance_keeps_its_own_cause() -> None:
         )
     assert info.value is exc
     assert info.value.__cause__ is root
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["create_device_settings_job", "add_device_setting_value"])
+async def test_tools_reject_boolean_interval(recorded: dict[str, Any], tool: str) -> None:
+    kwargs: dict[str, Any] = {"setting": "scan-interval", "interval_minutes": True}
+    if tool == "create_device_settings_job":
+        kwargs["add_device_uuids"] = [DEVICE_A]
+    with pytest.raises(ToolError, match="number of minutes"):
+        await _register().tools[tool](**kwargs)
+    assert tool not in recorded

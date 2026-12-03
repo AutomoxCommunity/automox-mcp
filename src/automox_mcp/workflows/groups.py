@@ -236,7 +236,10 @@ async def create_server_group(
     try:
         result = await client.post("/servergroups", json_data=body, params=params)
     except AutomoxAPIError as exc:
-        raise _with_device_owned_hint(exc) from exc
+        hinted = _with_device_owned_hint(exc)
+        if hinted is exc:
+            raise
+        raise hinted from exc
 
     data: dict[str, Any]
     if isinstance(result, Mapping):
@@ -309,7 +312,10 @@ async def update_server_group(
     try:
         await client.put(f"/servergroups/{group_id}", json_data=body, params=params)
     except AutomoxAPIError as exc:
-        raise _with_device_owned_hint(exc) from exc
+        hinted = _with_device_owned_hint(exc)
+        if hinted is exc:
+            raise
+        raise hinted from exc
 
     # The API answers an update with 204, so report the state that was sent; a
     # setting read back as null is device-owned and the API ignores it.

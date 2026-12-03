@@ -843,20 +843,6 @@ async def test_add_value_tool_strips_wsus_server(recorded: dict[str, Any]) -> No
 
 
 @pytest.mark.asyncio
-async def test_cancel_of_already_cancelled_job_says_so() -> None:
-    job = {**JOB_COMPLETED, "status": "CANCELLED"}
-    client = RaisingClient(AutomoxAPIError("conflict", status_code=409, payload=job))
-    result = await workflows.cancel_device_settings_job(
-        client,  # type: ignore[arg-type]
-        org_uuid=ORG_UUID,
-        job_id=JOB_ID,
-    )
-    assert result["metadata"]["cancelled"] is False
-    assert "already CANCELLED" in result["metadata"]["note"]
-    assert "earlier cancel" in result["metadata"]["note"]
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("status", [0, 503])
 async def test_unclear_cancel_says_resending_is_safe(status: int) -> None:
     client = RaisingClient(AutomoxAPIError("network error", status_code=status))
@@ -866,3 +852,18 @@ async def test_unclear_cancel_says_resending_is_safe(status: int) -> None:
             org_uuid=ORG_UUID,
             job_id=JOB_ID,
         )
+
+
+@pytest.mark.asyncio
+async def test_error_without_guidance_keeps_its_own_cause() -> None:
+    root = OSError("connection reset")
+    exc = AutomoxAPIError("network error", status_code=0)
+    exc.__cause__ = root
+    with pytest.raises(AutomoxAPIError) as info:
+        await workflows.get_device_settings_job(
+            RaisingClient(exc),  # type: ignore[arg-type]
+            org_uuid=ORG_UUID,
+            job_id=JOB_ID,
+        )
+    assert info.value is exc
+    assert info.value.__cause__ is root

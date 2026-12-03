@@ -163,7 +163,7 @@ In an organization whose devices own their settings, the scan interval, OS auto 
 |---|---|---|
 | `GET /organizations/{orgUuid}/scan/device-settings/jobs` | `list_device_settings_jobs` | Read |
 | `GET /organizations/{orgUuid}/scan/device-settings/jobs/{jobId}` | `get_device_settings_job` | Read |
-| `POST /organizations/{orgUuid}/scan/device-settings/jobs` | `create_device_settings_job` | Tier 1 ask-first. Bulk (up to 500 devices per half), but it changes configuration, not code. A job does not keep the devices' earlier values; another job with the earlier value, or a remove-only job with this value, undoes it. |
+| `POST /organizations/{orgUuid}/scan/device-settings/jobs` | `create_device_settings_job` | Tier 1 ask-first. Bulk (up to 500 devices per half), but it changes configuration, not code. A job does not keep the devices' earlier values; another job with the earlier value undoes it, or a remove-only job with this value sends the devices back to the organization's default. |
 | `POST /organizations/{orgUuid}/scan/device-settings/jobs/{jobId}/cancel` | `cancel_device_settings_job` | Tier 1 ask-first. Does not undo devices already changed. |
 | `POST /organizations/{orgUuid}/scan/device-settings/values/{setting}` | `add_device_setting_value` | Plain write, no gate. Adds an option to the organization's list without applying it; values cannot be removed through the API. |
 

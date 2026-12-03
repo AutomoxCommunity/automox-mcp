@@ -161,8 +161,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "not listed: read it with get_device_settings_job. limit is 1 to 15 "
             "(default 10). Page with metadata.pagination.next_cursor until "
             "metadata.pagination.has_more is false; if metadata.truncated is true, read "
-            "the same cursor again with a smaller limit. Answers with an empty list in "
-            "an organization whose settings are managed on server groups."
+            "the same cursor again with a smaller limit."
         ),
         annotations={
             "readOnlyHint": True,
@@ -241,9 +240,10 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "value in add_device_uuids, or this value in remove_device_uuids to send the "
             "devices back to the default. Returns a jobId: poll get_device_settings_job. "
             "If the call fails with no clear result, a job may exist: follow the "
-            "error's checks, then send it with a new request_id (a resend with the "
-            "same request_id is answered with unclear: true, or duplicate: true while "
-            "the first call still runs, and is not sent). " + _OWNERSHIP_NOTE
+            "error's checks, then send it with a new request_id. Use a new request_id "
+            "for every job: a call that reuses one within 5 minutes is not sent and "
+            "gets the first call's answer (its job, unclear: true, or duplicate: true "
+            "while the first call still runs). " + _OWNERSHIP_NOTE
         ),
         annotations={
             "readOnlyHint": False,

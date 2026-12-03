@@ -8,7 +8,7 @@ asynchronous apply jobs under ``/organizations/{orgUuid}/scan/device-settings``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import quote
 
 from ..client import AutomoxAPIError, AutomoxClient
@@ -52,7 +52,8 @@ _ERROR_GUIDANCE: dict[str, tuple[str, str]] = {
 
 UNCLEAR_CREATE_NOTE = (
     "The job create returned no clear result, so a job may already have been "
-    "created; look for it with list_device_settings_jobs. Sending the same job "
+    "created; look for it with list_device_settings_jobs, which lists only jobs "
+    "still in progress, so a job that already finished is not there. Sending the same job "
     "again is safe: both apply the same value and the newer one wins. If a later "
     "job for the same setting has been sent since, a resend undoes that job on "
     "every device the two share, so leave those devices out. Resend with a new "
@@ -83,6 +84,13 @@ def _with_guidance(exc: AutomoxAPIError) -> AutomoxAPIError:
     return AutomoxAPIError(
         f"{exc} [code={code}, retry={retry}] {hint}", exc.status_code, exc.payload
     )
+
+
+def _raise_with_guidance(exc: AutomoxAPIError) -> NoReturn:
+    found = _with_guidance(exc)
+    if found is exc:
+        raise exc
+    raise found from exc
 
 
 def _is_unclear(exc: AutomoxAPIError) -> bool:
@@ -175,7 +183,7 @@ async def create_device_settings_job(
             raise UnclearJobCreateError(
                 f"{exc}. {UNCLEAR_CREATE_NOTE}", exc.status_code, exc.payload
             ) from exc
-        raise _with_guidance(exc) from exc
+        _raise_with_guidance(exc)
     except Exception as exc:
         # The request may have reached the API before this failed.
         raise UnclearJobCreateError(
@@ -207,7 +215,7 @@ async def get_device_settings_job(
     try:
         result = await client.get(f"{_base(org_uuid)}/jobs/{quote(job_id, safe='')}")
     except AutomoxAPIError as exc:
-        raise _with_guidance(exc) from exc
+        _raise_with_guidance(exc)
     return {"data": result, "metadata": {}}
 
 
@@ -230,7 +238,7 @@ async def list_device_settings_jobs(
     try:
         result = await client.get(f"{_base(org_uuid)}/jobs", params=params or None)
     except AutomoxAPIError as exc:
-        raise _with_guidance(exc) from exc
+        _raise_with_guidance(exc)
     jobs = result.get("jobs", []) if isinstance(result, Mapping) else []
     next_cursor = result.get("lastEvaluatedKey") if isinstance(result, Mapping) else None
     return {
@@ -269,12 +277,12 @@ async def cancel_device_settings_job(
                 "metadata": {
                     "cancelled": False,
                     "note": (
-                        f"The job is already {payload.get('status')}, so this call did not "
-                        "change it (an earlier cancel may have)."
+                        f"The job already finished as {payload.get('status')}, so it "
+                        "cannot be cancelled and this call did not change it."
                     ),
                 },
             }
-        raise _with_guidance(exc) from exc
+        _raise_with_guidance(exc)
     return {
         "data": result,
         "metadata": {
@@ -309,7 +317,7 @@ async def add_device_setting_value(
             f"{_base(org_uuid)}/values/{quote(setting, safe='')}", json_data=body
         )
     except AutomoxAPIError as exc:
-        raise _with_guidance(exc) from exc
+        _raise_with_guidance(exc)
     return {"data": result, "metadata": {}}
 
 

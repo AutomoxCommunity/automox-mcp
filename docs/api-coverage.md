@@ -59,6 +59,8 @@ An operation is gated when confirmation is insufficient because it is:
 
 Note: *bulk alone is not a gate.* `batch_update_devices` is bulk but only applies tags (reversible metadata) → Tier 1. The gate is bulk **and** destructive/real-world.
 
+`create_device_settings_job` is the closest call: one job can change a real setting (scan interval, OS auto update, or the Windows update source, including a WSUS server) on up to 1,000 devices (500 to add, 500 to remove). It stays Tier 1 because the confirmation shows the whole change: one setting, one value, and the explicit device list, with no hidden payload (not C). The change is recoverable: another job with the earlier value, or a remove-only job with this value, restores the devices, and none of these settings removes the ability to manage the device (not B). It is also the only way to change these settings in an organization whose devices own them, so a default-off gate would leave those organizations, including every hosted user, without the tool. A wrong WSUS URL is the costliest mistake it allows, which is why the tool description asks to check the URL before sending it.
+
 | Tool | Flag | Trigger |
 |---|---|---|
 | `apply_remediation_actions` | `AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS` | **(C)** `patch-with-worklet` runs a model-selected worklet (arbitrary script) on endpoints; a confirmation dialog can't convey the payload. (Triggering a *human-built* worklet policy via `execute_policy_now` stays Tier 1 — a human vetted that payload.) |

@@ -3,22 +3,26 @@ per device in organizations whose devices own their settings."""
 
 from __future__ import annotations
 
+import logging
 import uuid as uuid_lib
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastmcp import FastMCP
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import BeforeValidator, Field, ValidationInfo, field_validator, model_validator
 
 from .. import workflows
 from ..client import AutomoxAPIError, AutomoxClient
 from ..schemas import ForbidExtraModel
 from ..utils.tooling import (
+    as_tool_response,
     call_tool_workflow,
     check_idempotency,
     release_idempotency,
     store_idempotency,
 )
+
+logger = logging.getLogger(__name__)
 
 SettingName = Literal["scan-interval", "os-auto-update", "windows-update-source"]
 OsAutoUpdate = Literal["ENABLED", "DISABLED", "KEEP"]
@@ -35,18 +39,14 @@ _OWNERSHIP_NOTE = (
     "and the scan interval is changed with update_server_group."
 )
 
-# Stored under the request_id of a create with no clear result, so a resend
-# with it gets this instead of sending the job again.
-_UNCLEAR_REPLAY: dict[str, Any] = {
-    "data": {"jobId": None, "unclear": True},
-    "metadata": {
-        "note": (
-            "This request_id was already sent and the create had no clear result, "
-            "so it was not sent again. "
-        )
-        + workflows.UNCLEAR_CREATE_NOTE
-    },
-}
+_UNCLEAR_REPLAY_NOTE = (
+    "This request_id was already sent and the create had no clear result, so it "
+    "was not sent again. " + workflows.UNCLEAR_CREATE_NOTE
+)
+_CREATED_NOTE = (
+    "The job was created, but its full answer could not be returned; poll "
+    "get_device_settings_job with this jobId. Do not send the job again."
+)
 
 
 def _check_device_uuids(values: list[UUID], field: str) -> list[UUID]:
@@ -75,6 +75,10 @@ def _no_bool(value: Any) -> Any:
     return value
 
 
+# On the tool signature: FastMCP turns true into 1 before any params model runs.
+Minutes = Annotated[int | None, BeforeValidator(_no_bool)]
+
+
 class _SettingValueFields(ForbidExtraModel):
     """One value of one setting, given as flat arguments."""
 
@@ -85,7 +89,6 @@ class _SettingValueFields(ForbidExtraModel):
     wsus_server_url: str | None = Field(None, min_length=1, max_length=100)
 
     _strip_url = field_validator("wsus_server_url", mode="before")(_strip)
-    _check_minutes = field_validator("interval_minutes", mode="before")(_no_bool)
 
     @model_validator(mode="after")
     def _check_setting_value(self) -> _SettingValueFields:
@@ -146,7 +149,6 @@ class AddDeviceSettingValueParams(ForbidExtraModel):
     wsus_server_url: str | None = Field(None, min_length=1, max_length=100)
 
     _strip_url = field_validator("wsus_server_url", mode="before")(_strip)
-    _check_minutes = field_validator("interval_minutes", mode="before")(_no_bool)
 
     @model_validator(mode="after")
     def _check_value(self) -> AddDeviceSettingValueParams:
@@ -264,7 +266,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
     async def create_device_settings_job(
         setting: SettingName,
         add_device_uuids: list[str] | None = None,
-        interval_minutes: int | None = None,
+        interval_minutes: Minutes = None,
         os_auto_update: OsAutoUpdate | None = None,
         windows_update_source: WindowsUpdateSource | None = None,
         wsus_server_url: str | None = None,
@@ -286,9 +288,10 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "remove_device_uuids": remove_device_uuids,
         }
         job_may_exist = False
+        job_id: str | None = None
 
         async def create(client: AutomoxClient, **payload: Any) -> dict[str, Any]:
-            nonlocal job_may_exist
+            nonlocal job_may_exist, job_id
             try:
                 job = await workflows.create_device_settings_job(client, **payload)
             except workflows.UnclearJobCreateError:
@@ -300,6 +303,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
                 job_may_exist = True
                 raise
             job_may_exist = True
+            job_id = (job.get("data") or {}).get("jobId")
             return job
 
         try:
@@ -311,11 +315,29 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
                 org_uuid_field="org_uuid",
                 dump_mode="json",
             )
-        except BaseException:
+        except BaseException as exc:
+            if job_id is not None:
+                # The job exists; only building its answer failed.
+                logger.exception("Building the answer failed after job %s was created", job_id)
+                created = {"data": {"jobId": job_id}, "metadata": {"note": _CREATED_NOTE}}
+                try:
+                    result = as_tool_response(created)
+                except Exception:
+                    result = created
+                await store_idempotency(request_id, "create_device_settings_job", result)
+                if isinstance(exc, Exception):
+                    return result
+                raise
             # The job may exist: answer a resend with this request_id by saying so
             # (for the cache's lifetime in this process) instead of sending it again.
             if job_may_exist:
-                await store_idempotency(request_id, "create_device_settings_job", _UNCLEAR_REPLAY)
+                replay = as_tool_response(
+                    {
+                        "data": {"jobId": None, "unclear": True},
+                        "metadata": {"note": _UNCLEAR_REPLAY_NOTE},
+                    }
+                )
+                await store_idempotency(request_id, "create_device_settings_job", replay)
             else:
                 await release_idempotency(request_id, "create_device_settings_job")
             raise
@@ -328,7 +350,9 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "Cancel a device settings apply job. Devices it has not reached are not "
             "changed; devices it already changed keep the new value (a cancel does "
             "not undo them), and devices it had started may still change. A job that "
-            "already finished is returned unchanged with metadata.cancelled false."
+            "already finished is returned unchanged with metadata.cancelled false; "
+            "metadata.cancelled true means the job is cancelled, by this call or an "
+            "earlier one; null means the answer held no CANCELLED job, so read it."
         ),
         annotations={
             "readOnlyHint": False,
@@ -379,7 +403,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
     )
     async def add_device_setting_value(
         setting: Literal["scan-interval", "windows-update-source"],
-        interval_minutes: int | None = None,
+        interval_minutes: Minutes = None,
         wsus_server_url: str | None = None,
         org_uuid: str | None = None,
         request_id: str | None = None,

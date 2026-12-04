@@ -66,6 +66,36 @@ JOB_COMPLETED = {
 }
 
 
+# GET .../jobs while a 200-device job was still pending.
+JOB_LIST_PAGE = {
+    "jobs": [
+        {
+            "jobId": JOB_ID,
+            "setting": "scan-interval",
+            "status": "PENDING",
+            "add": {
+                "value": {"intervalMinutes": 1440},
+                "deviceCount": 200,
+                "goneBeforeStart": 0,
+                "outcomes": {
+                    "applied": 0,
+                    "superseded": 0,
+                    "notInOrg": 0,
+                    "gone": 0,
+                    "notApplicable": 0,
+                    "failed": 0,
+                },
+            },
+            "requestedBy": None,
+            "createdAt": "2026-12-04T20:55:29.399Z",
+            "startedAt": None,
+            "completedAt": None,
+        }
+    ],
+    "lastEvaluatedKey": None,
+}
+
+
 def _problem(status: int, title: str, detail: str, code: str) -> dict[str, Any]:
     return {
         "type": "about:blank",
@@ -224,7 +254,7 @@ async def test_create_job_without_devices_is_refused_before_sending() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", [0, 200, 500, 502, 503, 504])
+@pytest.mark.parametrize("status", [0, 200, 301, 302, 500, 502, 503, 504])
 async def test_create_job_unclear_result_warns_against_blind_resend(status: int) -> None:
     client = RaisingClient(AutomoxAPIError("boom", status_code=status))
     with pytest.raises(workflows.UnclearJobCreateError, match="list_device_settings_jobs") as info:
@@ -240,9 +270,43 @@ async def test_create_job_unclear_result_warns_against_blind_resend(status: int)
 
 
 @pytest.mark.asyncio
-async def test_create_job_coded_5xx_keeps_its_guidance() -> None:
-    payload = _problem(503, "Service Unavailable", "not ready", "ORG_NOT_OPEN")
-    client = RaisingClient(AutomoxAPIError("unavailable", status_code=503, payload=payload))
+@pytest.mark.parametrize(
+    ("status", "payload"),
+    [
+        (
+            500,
+            {
+                "type": "about:blank",
+                "title": "Internal Server Error",
+                "status": 500,
+                "detail": "the request could not be completed",
+                "instance": f"/api{BASE}/jobs",
+                "error": "the request could not be completed",
+            },
+        ),
+        (503, {"message": "Service Unavailable"}),
+    ],
+)
+async def test_create_job_5xx_is_unclear_whatever_its_body(
+    status: int, payload: dict[str, Any]
+) -> None:
+    # Spec examples: a 5xx on create may have created the job.
+    client = RaisingClient(AutomoxAPIError("failed", status_code=status, payload=payload))
+    with pytest.raises(workflows.UnclearJobCreateError, match="list_device_settings_jobs") as info:
+        await workflows.create_device_settings_job(
+            client,  # type: ignore[arg-type]
+            org_uuid=ORG_UUID,
+            setting="scan-interval",
+            interval_minutes=1440,
+            add_device_uuids=[DEVICE_A],
+        )
+    assert info.value.payload == payload
+
+
+@pytest.mark.asyncio
+async def test_create_job_org_not_open_is_a_clear_refusal() -> None:
+    payload = _problem(409, "Conflict", "organization is not open", "ORG_NOT_OPEN")
+    client = RaisingClient(AutomoxAPIError("conflict", status_code=409, payload=payload))
     with pytest.raises(AutomoxAPIError) as info:
         await workflows.create_device_settings_job(
             client,  # type: ignore[arg-type]
@@ -328,9 +392,8 @@ async def test_error_without_known_code_is_unchanged() -> None:
 
 @pytest.mark.asyncio
 async def test_list_jobs_passes_filters_and_reports_cursor() -> None:
-    client = StubClient(
-        get_responses={f"{BASE}/jobs": [{"jobs": [JOB_COMPLETED], "lastEvaluatedKey": "next"}]}
-    )
+    page = {**JOB_LIST_PAGE, "lastEvaluatedKey": "next"}
+    client = StubClient(get_responses={f"{BASE}/jobs": [page]})
     result = await workflows.list_device_settings_jobs(
         client,  # type: ignore[arg-type]
         org_uuid=ORG_UUID,
@@ -341,7 +404,7 @@ async def test_list_jobs_passes_filters_and_reports_cursor() -> None:
     assert client.calls == [
         ("GET", f"{BASE}/jobs", {"setting": "scan-interval", "limit": 10, "cursor": "prev"})
     ]
-    assert result["data"]["jobs"] == [JOB_COMPLETED]
+    assert result["data"]["jobs"] == JOB_LIST_PAGE["jobs"]
     assert result["metadata"]["pagination"] == {
         "page_size": 10,
         "has_more": True,
@@ -372,6 +435,40 @@ async def test_cancel_job_reports_cancelled() -> None:
     )
     assert result["data"]["status"] == "CANCELLED"
     assert result["metadata"]["cancelled"] is True
+    assert "already cancelled and this call changed nothing" in result["metadata"]["note"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [{}, {**JOB_COMPLETED, "status": "RUNNING"}])
+async def test_cancel_without_cancelled_job_says_unknown(answer: dict[str, Any]) -> None:
+    # Answers the spec rules out, so no captured or spec example exists.
+    client = StubClient(post_responses={f"{BASE}/jobs/{JOB_ID}/cancel": [answer]})
+    result = await workflows.cancel_device_settings_job(
+        client,  # type: ignore[arg-type]
+        org_uuid=ORG_UUID,
+        job_id=JOB_ID,
+    )
+    assert result["metadata"]["cancelled"] is None
+    assert "get_device_settings_job" in result["metadata"]["note"]
+
+
+@pytest.mark.asyncio
+async def test_create_answer_fallback_survives_a_second_build_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = StubClient(post_responses={f"{BASE}/jobs": [JOB_ACCEPTED]})
+
+    def broken_response(result: Any) -> Any:
+        raise RuntimeError("response build failed")
+
+    monkeypatch.setattr("automox_mcp.utils.tooling.as_tool_response", broken_response)
+    monkeypatch.setattr(device_settings_tools, "as_tool_response", broken_response)
+    tool = _register_with(client).tools["create_device_settings_job"]
+    first = await tool(**_CREATE_ARGS, request_id="answered-create-2")
+    again = await tool(**_CREATE_ARGS, request_id="answered-create-2")
+    assert [c[0] for c in client.calls] == ["POST"]
+    assert first["data"] == {"jobId": JOB_ID}
+    assert again == first
 
 
 @pytest.mark.asyncio
@@ -710,6 +807,28 @@ async def test_unclear_create_answers_resend_without_sending() -> None:
 
 
 @pytest.mark.asyncio
+async def test_unclear_create_replay_is_a_tool_response_per_call() -> None:
+    from automox_mcp.middleware import _correlation_id_var
+
+    client = RaisingClient(AutomoxAPIError("network error", status_code=0))
+    tool = _register_with(client).tools["create_device_settings_job"]
+    replays = []
+    for request_id in ("unclear-replay-1", "unclear-replay-2"):
+        token = _correlation_id_var.set(f"corr-{request_id}")
+        try:
+            with pytest.raises(ToolError):
+                await tool(**_CREATE_ARGS, request_id=request_id)
+            replays.append(await tool(**_CREATE_ARGS, request_id=request_id))
+        finally:
+            _correlation_id_var.reset(token)
+    assert [r["metadata"]["correlation_id"] for r in replays] == [
+        "corr-unclear-replay-1",
+        "corr-unclear-replay-2",
+    ]
+    assert replays[0] is not replays[1]
+
+
+@pytest.mark.asyncio
 async def test_cancelled_create_answers_resend_without_sending() -> None:
     class CancellingClient(StubClient):
         async def post(self, path: str, **kwargs: Any) -> Any:
@@ -758,6 +877,7 @@ async def test_job_tools_reject_dot_ids(recorded: dict[str, Any], job_id: str) -
         with pytest.raises(ToolError):
             await server.tools[name](job_id=job_id)
     assert "get_device_settings_job" not in recorded
+    assert "cancel_device_settings_job" not in recorded
 
 
 @pytest.mark.asyncio
@@ -777,12 +897,13 @@ async def test_create_that_fails_after_the_job_answers_keeps_request_id(
 
     monkeypatch.setattr("automox_mcp.utils.tooling.as_tool_response", broken_response)
     tool = _register_with(client).tools["create_device_settings_job"]
-    with pytest.raises(RuntimeError):
-        await tool(**_CREATE_ARGS, request_id="answered-create-1")
+    first = await tool(**_CREATE_ARGS, request_id="answered-create-1")
     monkeypatch.undo()
     again = await tool(**_CREATE_ARGS, request_id="answered-create-1")
     assert [c[0] for c in client.calls] == ["POST"]
-    assert again["data"]["unclear"] is True
+    assert first["data"] == {"jobId": JOB_ID}
+    assert "get_device_settings_job" in first["metadata"]["note"]
+    assert again == first
 
 
 @pytest.mark.asyncio
@@ -872,9 +993,15 @@ async def test_error_without_guidance_keeps_its_own_cause() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", ["create_device_settings_job", "add_device_setting_value"])
 async def test_tools_reject_boolean_interval(recorded: dict[str, Any], tool: str) -> None:
-    kwargs: dict[str, Any] = {"setting": "scan-interval", "interval_minutes": True}
+    # Through FastMCP's own argument handling, which turns true into 1.
+    from fastmcp import Client, FastMCP
+
+    server = FastMCP("device-settings-test")
+    device_settings_tools.register(server, client=FakeClient())  # type: ignore[arg-type]
+    args: dict[str, Any] = {"setting": "scan-interval", "interval_minutes": True}
     if tool == "create_device_settings_job":
-        kwargs["add_device_uuids"] = [DEVICE_A]
-    with pytest.raises(ToolError, match="number of minutes"):
-        await _register().tools[tool](**kwargs)
+        args["add_device_uuids"] = [DEVICE_A]
+    async with Client(server) as mcp:
+        with pytest.raises(ToolError, match="number of minutes"):
+            await mcp.call_tool(tool, args)
     assert tool not in recorded

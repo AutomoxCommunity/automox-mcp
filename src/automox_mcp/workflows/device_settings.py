@@ -94,10 +94,9 @@ def _raise_with_guidance(exc: AutomoxAPIError) -> NoReturn:
 
 
 def _is_unclear(exc: AutomoxAPIError) -> bool:
-    # 0 = no response; a 2xx here is a body that could not be read; 408 and 499 are
-    # gateway timeouts that say nothing about the job.
+    # Only a 4xx other than 408 and 499 (timeouts) is a clear refusal; 0 means no response.
     status = exc.status_code
-    return status in (0, 408, 499) or status >= 500 or 200 <= status < 300
+    return status in (408, 499) or not 400 <= status < 500
 
 
 def build_setting_value(
@@ -179,7 +178,8 @@ async def create_device_settings_job(
     try:
         result = await client.post(f"{_base(org_uuid)}/jobs", json_data=body)
     except AutomoxAPIError as exc:
-        if _guidance(exc) is None and _is_unclear(exc):
+        # A 5xx may have created the job even when it carries an error code.
+        if _is_unclear(exc):
             raise UnclearJobCreateError(
                 f"{exc}. {UNCLEAR_CREATE_NOTE}", exc.status_code, exc.payload
             ) from exc
@@ -283,14 +283,26 @@ async def cancel_device_settings_job(
                 },
             }
         _raise_with_guidance(exc)
+    if not isinstance(result, Mapping) or result.get("status") != "CANCELLED":
+        return {
+            "data": result,
+            "metadata": {
+                "cancelled": None,
+                "note": (
+                    "The cancel answered without a CANCELLED job, so whether it took "
+                    "effect is unknown; read the job with get_device_settings_job."
+                ),
+            },
+        }
     return {
         "data": result,
         "metadata": {
             "cancelled": True,
             "note": (
-                "Devices already changed keep the new value, and devices already started "
-                "may still change; counts are final once the job leaves "
-                "list_device_settings_jobs."
+                "The job is CANCELLED: this call stopped it, or it was already "
+                "cancelled and this call changed nothing. Devices already changed keep "
+                "the new value, and devices already started may still change; counts "
+                "are final once the job leaves list_device_settings_jobs."
             ),
         },
     }

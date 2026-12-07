@@ -1,5 +1,10 @@
 # Release notes
 
+### v2.2.11 — Per-device settings (2026-12-07) [Feature]
+
+**Change scan interval, OS auto update and Windows update source on individual devices, straight from your assistant.** In organizations where devices own their settings, your assistant can now start a settings change on up to 500 devices at a time, either giving them a value or returning them to the organization's default, follow the job until it finishes, cancel it, and add new scan intervals or WSUS servers to the organization's list. When a server group save is refused because devices own these settings, the error now points to the per-device tools. The server now offers 138 tools across 19 domains.
+Caveat: Only for organizations whose devices own their settings; in other organizations these settings stay on server groups, and the new tools say so.
+
 ### v2.2.3 — Tools and prompts visible in Claude Desktop (2026-06-23) [Improvement]
 
 **Browse every capability the Desktop Extension offers, before you ask.** Claude Desktop's details view now lists all 133 tools and 6 workflow prompts the extension provides — including each prompt's inputs — so you can see the full surface at a glance. Previously the extension generated its tools at runtime, with nothing shown in the details panel.

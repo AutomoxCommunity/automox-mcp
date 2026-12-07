@@ -86,6 +86,13 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
         ("update_server_group", "Update an existing server group"),
         ("delete_server_group", "Delete a server group"),
     ],
+    "device_settings": [
+        ("list_device_settings_jobs", "Device settings apply jobs in progress"),
+        ("get_device_settings_job", "Status and outcome counts of a settings job"),
+        ("create_device_settings_job", "Set scan interval, OS auto update or WSUS on devices"),
+        ("cancel_device_settings_job", "Cancel a device settings apply job"),
+        ("add_device_setting_value", "Add a scan interval or WSUS server value"),
+    ],
     "events": [
         ("list_events", "Organization events with optional filters"),
     ],
@@ -257,7 +264,7 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "per-domain counts) and alias/cross-listing metadata; pass "
             "list_all_tools=true for a flat deduplicated tool list. "
             "Valid domains: devices, device_search, policies, policy_history, "
-            "patches, groups, events, reports, audit, webhooks, worklets, "
+            "patches, groups, device_settings, events, reports, audit, webhooks, worklets, "
             "data_extracts, vuln_sync, account, compound, policy_windows, splashtop. "
             "This directory excludes discover_capabilities itself."
         ),

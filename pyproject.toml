@@ -1,6 +1,6 @@
 [project]
 name = "automox-mcp"
-version = "2.2.10"
+version = "2.2.11"
 description = "Official MCP server for Automox"
 readme = "README.md"
 authors = [
@@ -101,7 +101,7 @@ constraint-dependencies = [
   "certifi>=2026.10.18",  # PYSEC-2026-4320
   "cryptography>=48.0.1", # CVE-2026-26007, CVE-2026-34073; GHSA-537c-gmf6-5ccf (bundled-OpenSSL fix in wheels)
   "dnspython>=2.9.2",     # CVE-2026-114605, CVE-2026-128089
-  "filelock>=4.2.1",      # CVE-2026-112907..112940 (dev tooling via virtualenv)
+  "filelock>=4.3.0",      # CVE-2026-112907..112940; >=4.3.0: CVE-2026-144333..144395 (dev tooling via virtualenv)
   "fastmcp-slim>=3.4.10",  # >=3.4.10: GHSA-7xgj-8392-5q4r; >=3.2.0: CVE-2025-69196, CVE-2025-64340, CVE-2026-27124, GHSA-rcfx-77hg-w2wv; >=3.4.2: OAuth-proxy/cache/header-forwarding hardening (3.2.4/3.3.0). Floor moved from the fastmcp metapackage to fastmcp-slim (where the code lives).
   "idna>=3.15",           # CVE-2026-45409 (DoS via crafted IDN encoding; supersedes CVE-2024-3651 fix)
   "jaraco-context>=6.1.0",# CVE-2026-23949

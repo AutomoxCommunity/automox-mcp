@@ -179,7 +179,7 @@ The Vulnerability Sync API serves the findings that a Tenable or Rapid7 connecti
 |---|---|---|
 | `GET /organizations/{orgUuid}/vuln-sync/configs` | `list_vuln_sync_configs` | Read. Returns `id`, `vendor`, `name` and `status` per config; the other fields (schedule, vendor config, last sync) are dropped. The API returns every config in one page. |
 
-The routes accept `remediation:read` (or `vuln_integration:access`). Every findings view needs a config ID; when the caller gives none and the organization has exactly one config, the findings tools use it, and otherwise they answer with the list of configs.
+The routes accept `remediation:read` (or `vuln_integration:access`).
 
 ## Not a gap — redundant
 

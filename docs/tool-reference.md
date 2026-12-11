@@ -177,7 +177,7 @@ Manage vulnerability remediation workflows via the Vuln Sync API. Supports CSV-b
 
 ## Vulnerability Findings (1 tool)
 
-Read the findings that a Tenable (or Rapid7) vuln-sync connection imported, through the Vulnerability Sync API. Every findings view needs a `config_id`; when the organization has exactly one config, the findings tools use it by default.
+Read what a Tenable (or Rapid7) vuln-sync connection imported, through the Vulnerability Sync API.
 
 - **`list_vuln_sync_configs`** - List the organization's vuln-sync configs: `id`, `vendor`, `name` and `status` (`active` or `disabled`). An organization with no vendor connected returns an empty list.
 

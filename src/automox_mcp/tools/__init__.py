@@ -43,6 +43,7 @@ _MODULE_REGISTRY: dict[str, tuple[str, bool]] = {
     "worklets": ("worklet_tools", False),
     "data_extracts": ("data_extract_tools", True),
     "vuln_sync": ("vuln_sync_tools", True),
+    "vulnerability_findings": ("vulnerability_findings_tools", False),
     "compound": ("compound_tools", False),
     "policy_windows": ("policy_windows_tools", True),
     "splashtop": ("splashtop_tools", True),

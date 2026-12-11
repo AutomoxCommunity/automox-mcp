@@ -1082,6 +1082,17 @@ async def run_readonly_tools() -> None:
         resp = await _safe_call(session, "get_upload_formats", {})
         record("get_upload_formats", resp is not None, _count_or_err(resp))
 
+        # 49a. list_vuln_sync_configs: every entry must carry the id and vendor mapped
+        # from configId/vendor; a 200 with the wrong field names would leave them None.
+        resp = await _safe_call(session, "list_vuln_sync_configs", {})
+        configs = resp.get("data", {}).get("configs") if isinstance(resp, dict) else None
+        record(
+            "list_vuln_sync_configs",
+            isinstance(configs, list)
+            and all(c.get("id") and c.get("vendor") in ("tenable", "rapid7") for c in configs),
+            f"configs={len(configs) if isinstance(configs, list) else None}",
+        )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

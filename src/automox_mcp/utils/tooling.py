@@ -46,6 +46,7 @@ _VALID_MODULES: frozenset[str] = frozenset(
         "worklets",
         "data_extracts",
         "vuln_sync",
+        "vulnerability_findings",
         "compound",
         "policy_windows",
         "splashtop",
@@ -164,7 +165,7 @@ def get_enabled_modules() -> set[str] | None:
     Controlled by ``AUTOMOX_MCP_MODULES`` (comma-separated).  Valid names:
     audit, audit_v2, devices, device_search, policies, policy_history,
     users, groups, events, reports, packages, webhooks, worklets,
-    data_extracts, vuln_sync, compound.
+    data_extracts, vuln_sync, vulnerability_findings, compound.
     """
     raw = os.environ.get("AUTOMOX_MCP_MODULES", "").strip()
     if not raw:

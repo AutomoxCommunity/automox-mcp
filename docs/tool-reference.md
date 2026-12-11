@@ -1,18 +1,18 @@
 # Tool Reference
 
-Complete reference for all 138 tools, 6 workflow prompts, MCP resources, parameters, and enterprise features exposed by the Automox MCP server.
+Complete reference for all 139 tools, 6 workflow prompts, MCP resources, parameters, and enterprise features exposed by the Automox MCP server.
 
 ## At a Glance
 
 | Capability | Scope |
 |---|---|
-| **Tools** | **138** — 87 read, 51 write — across **19 domains** |
+| **Tools** | **139** — 88 read, 51 write — across **20 domains** |
 | **API coverage** | **100%** of the published Automox Console API and Webhooks API, and all of the Device Settings API ([coverage map](api-coverage.md)), with one deliberate exception: secret-exposing endpoints are never wrapped |
 | **Interactive MCP Apps** | **5** inline UI surfaces — compliance triage, patch-approval review, policy blast-radius review, remediation apply, RBAC access certification |
 | **MCP resources** | **14** — 9 reference datasets and schemas, plus the 5 App UIs |
 | **Workflow prompts** | **6** guided multi-step admin workflows |
 | **Safety** | MCP tool annotations on every tool; idempotency `request_id` on all 51 write tools; destructive operations tiered behind **4 opt-in env gates** |
-| **Output ergonomics** | Markdown-table mode on 64 read tools; canonical pagination block; compound tools with token-budget caps and follow-up hints |
+| **Output ergonomics** | Markdown-table mode on 65 read tools; canonical pagination block; compound tools with token-budget caps and follow-up hints |
 | **Enterprise** | OAuth 2.1/JWT or static-key endpoint auth, correlation IDs, DNS-rebinding protection, security response headers, token-budget estimation |
 
 > **Tip:** You don't need to memorize this. Call `discover_capabilities` from your AI assistant to get a live summary of available tools organized by domain.
@@ -30,6 +30,7 @@ Complete reference for all 138 tools, 6 workflow prompts, MCP resources, paramet
 - [Worklet Catalog (2 tools)](#worklet-catalog-2-tools)
 - [Data Extracts (3 tools)](#data-extracts-3-tools)
 - [Vulnerability Sync (9 tools)](#vulnerability-sync-9-tools)
+- [Vulnerability Findings (1 tool)](#vulnerability-findings-1-tool)
 - [Compound Workflows (3 tools)](#compound-workflows-3-tools)
 - [Events (1 tool)](#events-1-tool)
 - [Reports (2 tools)](#reports-2-tools)
@@ -173,6 +174,12 @@ Manage vulnerability remediation workflows via the Vuln Sync API. Supports CSV-b
 - **`delete_action_set`** *(write)* - Delete a single remediation action set by ID. Console metadata, reconstructable via re-upload.
 - **`delete_action_sets_bulk`** *(write)* - Delete multiple action sets by ID (up to 100) in one atomic call. Console metadata, reconstructable via re-upload.
 - **`apply_remediation_actions`** *(write, gated)* - Execute remediations now (`patch-now` / `patch-with-worklet`) on explicit devices for an action set. Immediately changes endpoint state (async, returns 202). **Registered only when `AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS=true`** and write mode is enabled.
+
+## Vulnerability Findings (1 tool)
+
+Read the findings that a Tenable (or Rapid7) vuln-sync connection imported, through the Vulnerability Sync API. Every findings view needs a `config_id`; when the organization has exactly one config, the findings tools use it by default.
+
+- **`list_vuln_sync_configs`** - List the organization's vuln-sync configs: `id`, `vendor`, `name` and `status` (`active` or `disabled`). An organization with no vendor connected returns an empty list.
 
 ## Compound Workflows (3 tools)
 
@@ -398,7 +405,7 @@ Most tools accept optional parameters for filtering and pagination:
 ### Special Parameters
 
 - **Write tools** (all 51): accept an optional `request_id` parameter (UUID string) for idempotency. Supplying the same `request_id` on a repeat call returns the cached response without re-executing the operation (TTL: 300 seconds). Write tools are also identifiable by their `annotations` metadata (`readOnlyHint: false`, `destructiveHint: true`).
-- **List tools** (64 tools): accept an optional `output_format` parameter. Use `"json"` (default) for the standard structured response or `"markdown"` for a compact table suited to quick scanning.
+- **List tools** (65 tools): accept an optional `output_format` parameter. Use `"json"` (default) for the standard structured response or `"markdown"` for a compact table suited to quick scanning.
 
 ### Execution Tools
 

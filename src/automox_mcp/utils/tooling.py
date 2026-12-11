@@ -162,10 +162,8 @@ def get_tool_prefix() -> str:
 def get_enabled_modules() -> set[str] | None:
     """Return the set of enabled module names, or None if all are enabled.
 
-    Controlled by ``AUTOMOX_MCP_MODULES`` (comma-separated).  Valid names:
-    audit, audit_v2, devices, device_search, policies, policy_history,
-    users, groups, events, reports, packages, webhooks, worklets,
-    data_extracts, vuln_sync, vulnerability_findings, compound.
+    Controlled by ``AUTOMOX_MCP_MODULES`` (comma-separated).  Valid names are
+    ``_VALID_MODULES``.
     """
     raw = os.environ.get("AUTOMOX_MCP_MODULES", "").strip()
     if not raw:

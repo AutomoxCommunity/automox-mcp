@@ -140,6 +140,9 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
             "Execute remediations now (requires AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS)",
         ),
     ],
+    "vulnerability_findings": [
+        ("list_vuln_sync_configs", "Tenable/Rapid7 sync configs (config_id for findings)"),
+    ],
     "account": [
         ("invite_user_to_account", "Invite a user with zone assignments"),
         ("remove_user_from_account", "Remove a user by UUID"),
@@ -265,7 +268,8 @@ def register(server: FastMCP, *, read_only: bool = False, client: AutomoxClient)
             "list_all_tools=true for a flat deduplicated tool list. "
             "Valid domains: devices, device_search, policies, policy_history, "
             "patches, groups, device_settings, events, reports, audit, webhooks, worklets, "
-            "data_extracts, vuln_sync, account, compound, policy_windows, splashtop. "
+            "data_extracts, vuln_sync, vulnerability_findings, account, compound, "
+            "policy_windows, splashtop. "
             "This directory excludes discover_capabilities itself."
         ),
         annotations={

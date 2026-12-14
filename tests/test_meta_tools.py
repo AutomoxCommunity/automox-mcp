@@ -123,6 +123,7 @@ def test_all_domains_present():
         "worklets",
         "data_extracts",
         "vuln_sync",
+        "vulnerability_findings",
         "account",
         "compound",
         "policy_windows",

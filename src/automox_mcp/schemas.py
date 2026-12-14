@@ -931,6 +931,10 @@ class ListActionSetsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 
 
+class ListVulnSyncConfigsParams(ForbidExtraModel):
+    org_uuid: UUID
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

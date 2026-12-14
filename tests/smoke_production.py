@@ -1082,15 +1082,24 @@ async def run_readonly_tools() -> None:
         resp = await _safe_call(session, "get_upload_formats", {})
         record("get_upload_formats", resp is not None, _count_or_err(resp))
 
-        # 49a. list_vuln_sync_configs: every entry must carry the id and vendor mapped
-        # from configId/vendor; a 200 with the wrong field names would leave them None.
+        # 49a. list_vuln_sync_configs: a renamed items/configId fails the tool (the
+        # workflow raises on an unexpected shape), so a tool error is a FAIL. Every
+        # entry must carry the id and vendor mapped from configId/vendor. An org with
+        # no vendor connected passes with zero configs, but then the field mapping is
+        # not exercised, and the detail says so.
         resp = await _safe_call(session, "list_vuln_sync_configs", {})
-        configs = resp.get("data", {}).get("configs") if isinstance(resp, dict) else None
+        data = resp.get("data", {}) if isinstance(resp, dict) else {}
+        configs = data.get("configs")
+        total = resp.get("metadata", {}).get("total_configs") if isinstance(resp, dict) else None
+        detail = f"configs={len(configs) if isinstance(configs, list) else None}"
+        if configs == []:
+            detail += " (no vendor connected: field mapping not exercised)"
         record(
             "list_vuln_sync_configs",
             isinstance(configs, list)
+            and total == len(configs)
             and all(c.get("id") and c.get("vendor") in ("tenable", "rapid7") for c in configs),
-            f"configs={len(configs) if isinstance(configs, list) else None}",
+            detail,
         )
 
         # ================================================================

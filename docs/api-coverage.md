@@ -178,7 +178,7 @@ The Vulnerability Sync API serves the findings that a Tenable or Rapid7 connecti
 | Operation | Tool | Tier |
 |---|---|---|
 | `GET /organizations/{orgUuid}/vuln-sync/configs` | `list_vuln_sync_configs` | Read. Returns `id`, `vendor`, `name` and `status` per config; the other fields (schedule, vendor config, last sync) are dropped. The API returns every config in one page. |
-| `GET /organizations/{orgUuid}/vuln-sync/configs/{configId}/findings/summary` | `get_vulnerability_view_summary` | Read. Returns only `viewCounts` (the four default views' card counts, the console's view badges) and `finishedAt`. A 404 before the first sync, and a summary written before view counts shipped, return a message instead of an error. `findings/view-stats` is not used: it returns one view per call. |
+| `GET /organizations/{orgUuid}/vuln-sync/configs/{configId}/findings/summary` | `get_vulnerability_view_summary` | Read. Returns only `viewCounts` (the four default views' card counts; the console's awaiting-rescan, outside-coverage and unmatched badges read the same fields, and its patchable badge reads `patchable.solutionCount`, the same number whenever every patchable row has a device) and `finishedAt`. A 404 before the first sync, and a summary written before view counts shipped, return a message instead of an error. `findings/view-stats` is not used: it returns one view per call. |
 
 The routes accept `remediation:read` (or `vuln_integration:access`).
 

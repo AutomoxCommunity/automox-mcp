@@ -180,7 +180,7 @@ Manage vulnerability remediation workflows via the Vuln Sync API. Supports CSV-b
 Read what a Tenable (or Rapid7) vuln-sync connection imported, through the Vulnerability Sync API.
 
 - **`list_vuln_sync_configs`** - List the organization's vuln-sync configs: `id`, `vendor`, `name` and `status` (`active` or `disabled`). An organization with no vendor connected returns an empty list.
-- **`get_vulnerability_view_summary`** - Finding counts for the four default views of the config's latest sync, in order: `patchable`, `awaitingRescan`, `outsideCoverage`, `unmatched`, plus `sync_finished_at`. The counts are the console's view badges: rolled-up rows, and one row can be in several views, so they do not sum to the findings. `config_id` is optional when the organization has one config. Before the first sync, `view_counts` is null and `message` says so.
+- **`get_vulnerability_view_summary`** - Finding counts for the four default views of the config's latest sync, in order: `patchable`, `awaitingRescan`, `outsideCoverage`, `unmatched`, plus `sync_finished_at`. The counts are the console's view badge numbers: rolled-up rows, and one row can be in several views, so they do not sum to the findings. `config_id` is optional when the organization has one config. Before the first sync, `view_counts` is null and `message` says so.
 
 ## Compound Workflows (3 tools)
 

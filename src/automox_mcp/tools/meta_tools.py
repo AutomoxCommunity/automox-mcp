@@ -142,6 +142,7 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
     ],
     "vulnerability_findings": [
         ("list_vuln_sync_configs", "Tenable/Rapid7 sync configs (config_id for findings)"),
+        ("get_vulnerability_view_summary", "Finding counts for the four default views"),
     ],
     "account": [
         ("invite_user_to_account", "Invite a user with zone assignments"),

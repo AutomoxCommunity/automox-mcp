@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`list_vuln_sync_configs` lists the organization's vulnerability-sync configs** (Tenable or Rapid7 connections) with their `id`, `vendor`, `name` and `status`. It is the first tool of the new `vulnerability_findings` module. An organization with no vendor connected gets an empty list. The tool count is now 139 (88 read, 51 write) across 20 domains.
+- **`list_vuln_sync_configs` lists the organization's vulnerability-sync configs** (Tenable or Rapid7 connections) with their `id`, `vendor`, `name` and `status`. It is the first tool of the new `vulnerability_findings` module. An organization with no vendor connected gets an empty list.
+- **`get_vulnerability_view_summary` counts the findings in each default vulnerability view** (patchable, awaiting rescan, outside coverage, unmatched) for a config's latest sync, from the same source as the console's view badges, with the sync's finish time. `config_id` is optional when the organization has one config. Before the first sync it returns a message, not an error. The tool count is now 140 (89 read, 51 write) across 20 domains.
 
 ## [2.2.11] - 2026-12-07
 

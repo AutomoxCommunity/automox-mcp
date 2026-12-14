@@ -935,6 +935,11 @@ class ListVulnSyncConfigsParams(ForbidExtraModel):
     org_uuid: UUID
 
 
+class GetVulnerabilityViewSummaryParams(ForbidExtraModel):
+    org_uuid: UUID
+    config_id: UUID | None = None
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

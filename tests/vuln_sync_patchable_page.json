@@ -1,0 +1,141 @@
+{
+  "items": [
+    {
+      "solutionKey": "55555550-5555-4555-8555-555555555555",
+      "solutionText": "2026-12 .NET Framework Security Update (KB5137282)",
+      "ref": "https://www.tenable.com/plugins/nessus/396258",
+      "patchType": "patch",
+      "supported": true,
+      "severity": "critical",
+      "requiresReboot": true,
+      "isNew": false,
+      "maxVprScore": 9.4,
+      "isKev": true,
+      "maxEpssScore": 0.9999,
+      "deviceCount": 1,
+      "cveCount": 1,
+      "devices": [
+        {
+          "deviceUuid": "66666660-6660-4666-8666-666666666666"
+        }
+      ],
+      "plugins": [
+        {
+          "id": "396258",
+          "name": "Security Updates for Microsoft .NET Framework (December 2026)",
+          "ref": "https://www.tenable.com/plugins/nessus/396258",
+          "vprScore": 9.4,
+          "family": "Windows : Microsoft Bulletins",
+          "cveCount": 1,
+          "patchPublicationDate": "2026-12-08T00:00:00Z",
+          "severity": "critical"
+        }
+      ],
+      "policyCoverage": "Covered",
+      "coveringPolicies": [
+        {
+          "id": 1000,
+          "name": "Patch policy 1",
+          "policyTypeName": "patch",
+          "notifyUser": false,
+          "scheduleDays": 254,
+          "scheduleWeeksOfMonth": 62,
+          "scheduleMonths": 8190,
+          "scheduleTime": "17:00:00",
+          "group": {
+            "id": 2000,
+            "name": ""
+          }
+        },
+        {
+          "id": 1001,
+          "name": "Patch policy 2",
+          "policyTypeName": "patch",
+          "notifyUser": true,
+          "scheduleDays": 0,
+          "scheduleWeeksOfMonth": 0,
+          "scheduleMonths": 0,
+          "scheduleTime": "00:00:00",
+          "group": {
+            "id": 2000,
+            "name": ""
+          }
+        }
+      ]
+    },
+    {
+      "solutionKey": "55555551-5555-4555-8555-555555555555",
+      "solutionText": "2026-12 Cumulative Update for Microsoft server operating system version 21H2 for x64-based Systems (KB5143584)",
+      "patchType": "patch",
+      "supported": true,
+      "severity": "critical",
+      "requiresReboot": true,
+      "isNew": false,
+      "maxVprScore": 9.5,
+      "isKev": true,
+      "maxEpssScore": 0.73983,
+      "deviceCount": 1,
+      "cveCount": 690,
+      "devices": [
+        {
+          "deviceUuid": "66666661-6660-4666-8666-666666666666"
+        }
+      ],
+      "plugins": [
+        {
+          "id": "395739",
+          "name": "KB5133464: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (December 2026)",
+          "ref": "https://www.tenable.com/plugins/nessus/395739",
+          "vprScore": 7.9,
+          "family": "Windows : Microsoft Bulletins",
+          "cveCount": 689,
+          "patchPublicationDate": "2026-12-08T00:00:00Z",
+          "severity": "critical"
+        },
+        {
+          "id": "399011",
+          "name": "KB5143584: Windows Server 2022 / Azure Stack HCI 22H2 Security Update (December 2026)",
+          "ref": "https://www.tenable.com/plugins/nessus/399011",
+          "vprScore": 9.5,
+          "family": "Windows : Microsoft Bulletins",
+          "cveCount": 1,
+          "patchPublicationDate": "2026-12-08T00:00:00Z",
+          "severity": "high"
+        }
+      ],
+      "policyCoverage": "Covered",
+      "coveringPolicies": [
+        {
+          "id": 1000,
+          "name": "Patch policy 1",
+          "policyTypeName": "patch",
+          "notifyUser": false,
+          "scheduleDays": 254,
+          "scheduleWeeksOfMonth": 62,
+          "scheduleMonths": 8190,
+          "scheduleTime": "17:00:00",
+          "group": {
+            "id": 2000,
+            "name": ""
+          }
+        },
+        {
+          "id": 1001,
+          "name": "Patch policy 2",
+          "policyTypeName": "patch",
+          "notifyUser": true,
+          "scheduleDays": 0,
+          "scheduleWeeksOfMonth": 0,
+          "scheduleMonths": 0,
+          "scheduleTime": "00:00:00",
+          "group": {
+            "id": 2000,
+            "name": ""
+          }
+        }
+      ]
+    }
+  ],
+  "total": 56,
+  "nextCursor": "opaque-cursor-page-2"
+}

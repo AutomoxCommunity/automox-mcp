@@ -940,6 +940,29 @@ class GetVulnerabilityViewSummaryParams(ForbidExtraModel):
     config_id: UUID | None = None
 
 
+# The default finding views, by the ids the vuln-sync API uses for them.
+VulnerabilityView = Literal["patchable", "awaiting_rescan", "outside_coverage", "unmatched"]
+VulnSeverity = Literal["critical", "high", "medium", "low", "info"]
+VulnOsFamily = Literal["Windows", "Mac", "Linux", "Unknown"]
+
+
+class ListVulnerabilityViewParams(ForbidExtraModel):
+    org_uuid: UUID
+    view: VulnerabilityView
+    config_id: UUID | None = None
+    severity: list[VulnSeverity] | None = None
+    os_family: list[VulnOsFamily] | None = None
+    is_kev: bool | None = None
+    # The API's limits: each term at most 200 characters, at most 20 terms. The API
+    # drops a blank term, and with no term left it drops the filter: refuse one.
+    search: list[Annotated[str, Field(max_length=200, pattern=r"\S")]] | None = Field(
+        None, max_length=20
+    )
+    # A lean row is about 260 tokens: 10 rows fit the default token budget.
+    limit: int = Field(10, ge=1, le=500)
+    cursor: str | None = None
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

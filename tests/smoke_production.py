@@ -1171,8 +1171,9 @@ async def run_readonly_tools() -> None:
         # 49d. list_vulnerability_view for the three unmatched views. Correct only
         # when every row has a solutionKey, lean devices and a reasons list whose
         # entries all carry a label, and a category filter never raises the
-        # unmatched total. A dropped view param, unlabelled reasons or a compact
-        # row passed through uncut all pass a bare "got a response" check.
+        # unmatched total and keeps only rows with that category in reasons or
+        # otherReasons. A dropped view or category param, unlabelled reasons or a
+        # compact row passed through uncut all pass a bare "got a response" check.
         for cfg in configs if isinstance(configs, list) else []:
             totals = {}
             ok = True
@@ -1207,7 +1208,20 @@ async def run_readonly_tools() -> None:
                 },
             )
             cat_total = (cat or {}).get("metadata", {}).get("total")
-            ok = ok and isinstance(cat_total, int) and cat_total <= (totals["unmatched"] or 0)
+            cat_rows = (cat or {}).get("data", {}).get("solutions")
+            ok = (
+                ok
+                and isinstance(cat_total, int)
+                and cat_total <= (totals["unmatched"] or 0)
+                and isinstance(cat_rows, list)
+                and all(
+                    any(
+                        x.get("category") == "automox_working_on_it"
+                        for x in r.get("reasons", []) + r.get("otherReasons", [])
+                    )
+                    for r in cat_rows
+                )
+            )
             record(
                 f"list_vulnerability_view unmatched views[{cfg.get('vendor')}]",
                 ok,

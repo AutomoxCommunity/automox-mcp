@@ -1123,6 +1123,51 @@ async def run_readonly_tools() -> None:
                 f"view_counts={counts}" if counts else str(data.get("message")),
             )
 
+        # 49c. list_vulnerability_view (patchable) for each config. Correct only when:
+        # every row has a solutionKey, the severity filter keeps only critical rows
+        # and never raises the total, a next_cursor fetches a second page with no
+        # row repeated, and a page at the default limit is not cut by the token
+        # budget. A dropped filter, a broken cursor or a default limit too large
+        # for real rows all pass a bare "got a response" check.
+        for cfg in configs if isinstance(configs, list) else []:
+            args = {"view": "patchable", "config_id": cfg["id"], "limit": 2}
+            first = await _safe_call(session, "list_vulnerability_view", args)
+            crit = await _safe_call(
+                session, "list_vulnerability_view", {**args, "severity": ["critical"]}
+            )
+            dflt = await _safe_call(
+                session, "list_vulnerability_view", {"view": "patchable", "config_id": cfg["id"]}
+            )
+            fm = first.get("metadata", {}) if isinstance(first, dict) else {}
+            cm = crit.get("metadata", {}) if isinstance(crit, dict) else {}
+            rows = (first or {}).get("data", {}).get("solutions")
+            crit_rows = (crit or {}).get("data", {}).get("solutions") or []
+            nxt = fm.get("pagination", {}).get("next_cursor")
+            ok = (
+                isinstance(rows, list)
+                and all(r.get("solutionKey") for r in rows)
+                and isinstance(fm.get("total"), int)
+                and isinstance(cm.get("total"), int)
+                and cm["total"] <= fm["total"]
+                and all(r.get("severity") == "critical" for r in crit_rows)
+                and isinstance(dflt, dict)
+                and not dflt.get("metadata", {}).get("truncated")
+            )
+            if ok and nxt:
+                second = await _safe_call(
+                    session, "list_vulnerability_view", {**args, "cursor": nxt}
+                )
+                sd = second.get("data", {}) if isinstance(second, dict) else {}
+                keys = {r.get("solutionKey") for r in rows or []}
+                ok = isinstance(sd.get("solutions"), list) and not keys & {
+                    r.get("solutionKey") for r in sd["solutions"]
+                }
+            record(
+                f"list_vulnerability_view[{cfg.get('vendor')}]",
+                ok,
+                f"total={fm.get('total')} critical={cm.get('total')} paged={bool(nxt)}",
+            )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

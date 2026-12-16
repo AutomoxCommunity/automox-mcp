@@ -1,12 +1,12 @@
 # Tool Reference
 
-Complete reference for all 140 tools, 6 workflow prompts, MCP resources, parameters, and enterprise features exposed by the Automox MCP server.
+Complete reference for all 141 tools, 6 workflow prompts, MCP resources, parameters, and enterprise features exposed by the Automox MCP server.
 
 ## At a Glance
 
 | Capability | Scope |
 |---|---|
-| **Tools** | **140** — 89 read, 51 write — across **20 domains** |
+| **Tools** | **141** — 90 read, 51 write — across **20 domains** |
 | **API coverage** | **100%** of the published Automox Console API and Webhooks API, and all of the Device Settings API ([coverage map](api-coverage.md)), with one deliberate exception: secret-exposing endpoints are never wrapped |
 | **Interactive MCP Apps** | **5** inline UI surfaces — compliance triage, patch-approval review, policy blast-radius review, remediation apply, RBAC access certification |
 | **MCP resources** | **14** — 9 reference datasets and schemas, plus the 5 App UIs |
@@ -30,7 +30,7 @@ Complete reference for all 140 tools, 6 workflow prompts, MCP resources, paramet
 - [Worklet Catalog (2 tools)](#worklet-catalog-2-tools)
 - [Data Extracts (3 tools)](#data-extracts-3-tools)
 - [Vulnerability Sync (9 tools)](#vulnerability-sync-9-tools)
-- [Vulnerability Findings (2 tools)](#vulnerability-findings-2-tools)
+- [Vulnerability Findings (3 tools)](#vulnerability-findings-3-tools)
 - [Compound Workflows (3 tools)](#compound-workflows-3-tools)
 - [Events (1 tool)](#events-1-tool)
 - [Reports (2 tools)](#reports-2-tools)
@@ -175,12 +175,13 @@ Manage vulnerability remediation workflows via the Vuln Sync API. Supports CSV-b
 - **`delete_action_sets_bulk`** *(write)* - Delete multiple action sets by ID (up to 100) in one atomic call. Console metadata, reconstructable via re-upload.
 - **`apply_remediation_actions`** *(write, gated)* - Execute remediations now (`patch-now` / `patch-with-worklet`) on explicit devices for an action set. Immediately changes endpoint state (async, returns 202). **Registered only when `AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS=true`** and write mode is enabled.
 
-## Vulnerability Findings (2 tools)
+## Vulnerability Findings (3 tools)
 
 Read what a Tenable (or Rapid7) vuln-sync connection imported, through the Vulnerability Sync API.
 
 - **`list_vuln_sync_configs`** - List the organization's vuln-sync configs: `id`, `vendor`, `name` and `status` (`active` or `disabled`). An organization with no vendor connected returns an empty list.
 - **`get_vulnerability_view_summary`** - Finding counts for the four default views of the config's latest sync, in order: `patchable`, `awaitingRescan`, `outsideCoverage`, `unmatched`, plus `sync_finished_at`. The counts are the console's view badge numbers: rolled-up rows, and one row can be in several views, so they do not sum to the findings. `config_id` is optional when the organization has one config. Before the first sync, `view_counts` is null and `message` says so.
+- **`list_vulnerability_view`** - One page of a default view's rows, one row per solution (a patch or update and the devices that need it), in the API's lean shape. Only `view="patchable"` is supported now; the other three views return a "not supported yet" message. Filters: `severity`, `os_family`, `is_kev`, `search` (several terms match any). `is_kev=false` means confirmed not KEV: rows whose KEV status is unknown (an older snapshot, or a failed KEV lookup) match neither `true` nor `false`. `limit` defaults to 10 (about 260 tokens a row, so 10 fit the default token budget), max 500. Returns `data.solutions` and `metadata.total` (rows across all pages). `metadata.total` can be lower than `get_vulnerability_view_summary`'s patchable count: the list drops a row once every device on it was deleted after the sync, and the summary's counts are fixed at sync time. Before the first sync the list is empty with `total` 0, the same as a config with nothing patchable; `get_vulnerability_view_summary` tells the two apart. A page can hold fewer rows than `limit` and still have more: keep paging while `metadata.pagination.next_cursor` is set, with the same filters. If the response budget cuts rows (`metadata.truncated`), `next_cursor` is withheld so no row is skipped: call again with the same cursor and a smaller limit. If a newer sync finishes mid-paging, the call fails with a message to restart from the first page.
 
 ## Compound Workflows (3 tools)
 

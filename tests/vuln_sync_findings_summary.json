@@ -1,0 +1,205 @@
+{
+  "orgUuid": "abcdef01-2345-4678-9abc-def012345678",
+  "configId": "11111111-1111-4111-8111-111111111111",
+  "runId": "44444444-4444-4444-8444-444444444444",
+  "vendor": "tenable",
+  "startedAt": "2026-12-10T14:30:00.000Z",
+  "finishedAt": "2026-12-10T14:35:00.000Z",
+  "vendorTotals": {
+    "findingCount": 367,
+    "deviceCount": 8,
+    "cveCount": 6313
+  },
+  "deviceMatching": {
+    "matched": 3,
+    "unmatched": 5,
+    "matchedByStrategy": {
+      "cloud": {
+        "count": 3
+      },
+      "bios": {
+        "count": 0
+      },
+      "serial": {
+        "count": 0
+      },
+      "weighted": {
+        "count": 0
+      }
+    }
+  },
+  "patchable": {
+    "findingCount": 86,
+    "cveCount": 961,
+    "solutionCount": 59,
+    "pluginCount": 86,
+    "patchCount": 86,
+    "configCount": 0,
+    "unknownCount": 0,
+    "deviceCount": 3,
+    "severityCounts": {
+      "critical": 9,
+      "high": 39,
+      "medium": 30,
+      "low": 8,
+      "info": 0
+    },
+    "osFamilyCounts": {
+      "Windows": 2,
+      "Mac": 0,
+      "Linux": 1,
+      "Unknown": 0
+    },
+    "policyCoverage": {
+      "covered": 59,
+      "partial": 0,
+      "notCovered": 0
+    }
+  },
+  "unmatchedFindings": {
+    "findingCount": 17,
+    "cveCount": 4041,
+    "solutionCount": 17,
+    "pluginCount": 17,
+    "patchCount": 17,
+    "configCount": 0,
+    "unknownCount": 0,
+    "deviceCount": 2,
+    "severityCounts": {
+      "critical": 5,
+      "high": 10,
+      "medium": 2,
+      "low": 0,
+      "info": 0
+    },
+    "osFamilyCounts": {
+      "Windows": 1,
+      "Mac": 0,
+      "Linux": 1,
+      "Unknown": 0
+    },
+    "unsupportedFindingCount": 0,
+    "unsupportedDeviceCount": 0,
+    "unsupportedCveCount": 0,
+    "alreadyRemediatedFindingCount": 13,
+    "alreadyRemediatedDeviceCount": 1
+  },
+  "unmanagedDevices": {
+    "deviceCount": 5,
+    "findingCount": 264,
+    "cveCount": 5817,
+    "pluginCount": 157,
+    "patchCount": 264,
+    "configCount": 0,
+    "unknownCount": 0,
+    "severityCounts": {
+      "critical": 72,
+      "high": 135,
+      "medium": 53,
+      "low": 4,
+      "info": 0
+    },
+    "formFactorCounts": {
+      "server": 1,
+      "workstation": 3,
+      "other": 1
+    },
+    "osFamilyCounts": {
+      "Windows": 3,
+      "Mac": 1,
+      "Linux": 1,
+      "Unknown": 0
+    }
+  },
+  "configFindingsTotal": {
+    "findingCount": 0,
+    "deviceCount": 0,
+    "cveCount": 0
+  },
+  "datasetTotals": {
+    "pluginCount": 103,
+    "deviceCount": 3,
+    "cveCount": 4356
+  },
+  "viewCounts": {
+    "patchable": 59,
+    "awaitingRescan": 13,
+    "outsideCoverage": 0,
+    "unmatched": 4
+  },
+  "viewStats": {
+    "patchable": {
+      "findingCount": 59,
+      "deviceCount": 3,
+      "cveCount": 961,
+      "severityCounts": {
+        "critical": 9,
+        "high": 25,
+        "medium": 17,
+        "low": 8,
+        "info": 0
+      },
+      "policyCoverage": {
+        "covered": 59,
+        "partial": 0,
+        "notCovered": 0
+      }
+    },
+    "awaitingRescan": {
+      "findingCount": 13,
+      "deviceCount": 1,
+      "cveCount": 3311,
+      "severityCounts": {
+        "critical": 4,
+        "high": 8,
+        "medium": 1,
+        "low": 0,
+        "info": 0
+      },
+      "fullyResolved": 13,
+      "partlyResolved": 0
+    },
+    "outsideCoverage": {
+      "findingCount": 0,
+      "deviceCount": 0,
+      "cveCount": 0,
+      "severityCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "reasonCounts": {
+        "unsupported_title": 0,
+        "unsupported_version": 0,
+        "component_software": 0,
+        "delivered_by_store": 0,
+        "delivered_by_os": 0,
+        "user_installed": 0
+      }
+    },
+    "unmatched": {
+      "findingCount": 4,
+      "deviceCount": 2,
+      "cveCount": 730,
+      "severityCounts": {
+        "critical": 1,
+        "high": 2,
+        "medium": 1,
+        "low": 0,
+        "info": 0
+      },
+      "categoryCounts": {
+        "automox_working_on_it": 3,
+        "needs_setup_or_cleanup": 1,
+        "tenable_data_gap": 0,
+        "under_investigation": 0
+      }
+    }
+  },
+  "staleDevices": {
+    "deviceCount": 0,
+    "windowHours": 96
+  }
+}

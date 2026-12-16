@@ -4,7 +4,7 @@ This document records what the Automox MCP server deliberately does **not** expo
 
 Audited against the Automox Console API OpenAPI bundle (`ax-console-bundle.yaml`, version `2026-05-28`): **115 documented operations**. Coverage verified by registering the server and reading the live tool set, not by reading prose. Undocumented-but-wrapped paths (endpoints the live tenant serves that the spec omits) are tracked separately in [#95](https://github.com/AutomoxCommunity/automox-mcp/issues/95) and are **not** coverage gaps.
 
-The server exposes 139 tools (88 read / 51 write). Effectively every documented **read** operation is covered; the omissions below are all secret-exposing endpoints (every documented write/delete/upload is now either wrapped or gated).
+The server exposes 140 tools (89 read / 51 write). Effectively every documented **read** operation is covered; the omissions below are all secret-exposing endpoints (every documented write/delete/upload is now either wrapped or gated).
 
 The **Webhooks API** is a *separate* published OpenAPI document (`Automox Webhooks API` v1.0.0), not part of the Console API bundle above. The server now wraps **all 9** of its paths — see [Webhooks API coverage](#webhooks-api-coverage) below. The **Device Settings API** is a third OpenAPI document; all 5 of its operations are wrapped, see [Device Settings API coverage](#device-settings-api-coverage). Taken together, the server can assert it wraps **100% of the published Automox Console API and Webhooks API**, and all of the Device Settings API, with the single deliberate exception of secret-exposing endpoints (Section 1).
 
@@ -178,6 +178,7 @@ The Vulnerability Sync API serves the findings that a Tenable or Rapid7 connecti
 | Operation | Tool | Tier |
 |---|---|---|
 | `GET /organizations/{orgUuid}/vuln-sync/configs` | `list_vuln_sync_configs` | Read. Returns `id`, `vendor`, `name` and `status` per config; the other fields (schedule, vendor config, last sync) are dropped. The API returns every config in one page. |
+| `GET /organizations/{orgUuid}/vuln-sync/configs/{configId}/findings/summary` | `get_vulnerability_view_summary` | Read. Returns only `viewCounts` (the four default views' card counts; the console's awaiting-rescan, outside-coverage and unmatched badges read the same fields, and its patchable badge reads `patchable.solutionCount`, the same number whenever every patchable row has a device) and `finishedAt`. A 404 before the first sync, and a summary written before view counts shipped, return a message instead of an error. `findings/view-stats` is not used: it returns one view per call. |
 
 The routes accept `remediation:read` (or `vuln_integration:access`).
 

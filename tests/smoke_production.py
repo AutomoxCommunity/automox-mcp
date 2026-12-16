@@ -1102,6 +1102,27 @@ async def run_readonly_tools() -> None:
             detail,
         )
 
+        # 49b. get_vulnerability_view_summary for each config: four integer counts
+        # under the viewCounts keys, or a message (no completed sync, or a summary
+        # written before view counts). A renamed viewCounts key gives a None count,
+        # so it is a FAIL rather than a pass with the wrong data.
+        for cfg in configs if isinstance(configs, list) else []:
+            resp = await _safe_call(
+                session, "get_vulnerability_view_summary", {"config_id": cfg["id"]}
+            )
+            data = resp.get("data", {}) if isinstance(resp, dict) else {}
+            counts = data.get("view_counts")
+            ok = (
+                isinstance(counts, dict)
+                and list(counts) == ["patchable", "awaitingRescan", "outsideCoverage", "unmatched"]
+                and all(isinstance(v, int) for v in counts.values())
+            ) or (counts is None and bool(data.get("message")))
+            record(
+                f"get_vulnerability_view_summary[{cfg.get('vendor')}]",
+                ok,
+                f"view_counts={counts}" if counts else str(data.get("message")),
+            )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

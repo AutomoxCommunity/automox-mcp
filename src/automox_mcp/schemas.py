@@ -944,6 +944,10 @@ class GetVulnerabilityViewSummaryParams(ForbidExtraModel):
 VulnerabilityView = Literal["patchable", "awaiting_rescan", "outside_coverage", "unmatched"]
 VulnSeverity = Literal["critical", "high", "medium", "low", "info"]
 VulnOsFamily = Literal["Windows", "Mac", "Linux", "Unknown"]
+# The customer categories of solutions/vocabulary. All four sit in the unmatched view.
+VulnCategory = Literal[
+    "automox_working_on_it", "needs_setup_or_cleanup", "tenable_data_gap", "under_investigation"
+]
 
 
 class ListVulnerabilityViewParams(ForbidExtraModel):
@@ -958,9 +962,18 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
     search: list[Annotated[str, Field(max_length=200, pattern=r"\S")]] | None = Field(
         None, max_length=20
     )
+    category: list[VulnCategory] | None = None
     # A lean row is about 260 tokens: 10 rows fit the default token budget.
     limit: int = Field(10, ge=1, le=500)
     cursor: str | None = None
+
+    @model_validator(mode="after")
+    def _category_needs_unmatched_view(self) -> ListVulnerabilityViewParams:
+        # The API answers 400 for a category outside its view, and ignores one on
+        # the patchable list; refuse both here.
+        if self.category and self.view != "unmatched":
+            raise ValueError("category applies only to view='unmatched'")
+        return self
 
 
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):

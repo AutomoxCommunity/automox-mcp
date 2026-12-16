@@ -433,7 +433,7 @@
     },
     {
       "name": "list_vulnerability_view",
-      "description": "Patchable findings by solution, filtered and paged"
+      "description": "A default view's findings by solution, filtered and paged"
     },
     {
       "name": "list_webhook_deliveries",

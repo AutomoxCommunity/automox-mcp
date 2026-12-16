@@ -1168,6 +1168,52 @@ async def run_readonly_tools() -> None:
                 f"total={fm.get('total')} critical={cm.get('total')} paged={bool(nxt)}",
             )
 
+        # 49d. list_vulnerability_view for the three unmatched views. Correct only
+        # when every row has a solutionKey, lean devices and a reasons list whose
+        # entries all carry a label, and a category filter never raises the
+        # unmatched total. A dropped view param, unlabelled reasons or a compact
+        # row passed through uncut all pass a bare "got a response" check.
+        for cfg in configs if isinstance(configs, list) else []:
+            totals = {}
+            ok = True
+            for view in ("awaiting_rescan", "outside_coverage", "unmatched"):
+                resp = await _safe_call(
+                    session,
+                    "list_vulnerability_view",
+                    {"view": view, "config_id": cfg["id"], "limit": 2},
+                )
+                rows = (resp or {}).get("data", {}).get("solutions")
+                totals[view] = (resp or {}).get("metadata", {}).get("total")
+                ok = ok and (
+                    isinstance(rows, list)
+                    and isinstance(totals[view], int)
+                    and all(
+                        r.get("solutionKey")
+                        and "cves" not in r
+                        and all(set(d) == {"deviceUuid"} for d in r.get("devices", []))
+                        and isinstance(r.get("reasons"), list)
+                        and all(x.get("label") for x in r["reasons"])
+                        for r in rows
+                    )
+                )
+            cat = await _safe_call(
+                session,
+                "list_vulnerability_view",
+                {
+                    "view": "unmatched",
+                    "config_id": cfg["id"],
+                    "limit": 2,
+                    "category": ["automox_working_on_it"],
+                },
+            )
+            cat_total = (cat or {}).get("metadata", {}).get("total")
+            ok = ok and isinstance(cat_total, int) and cat_total <= (totals["unmatched"] or 0)
+            record(
+                f"list_vulnerability_view unmatched views[{cfg.get('vendor')}]",
+                ok,
+                f"totals={totals} automox_working_on_it={cat_total}",
+            )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

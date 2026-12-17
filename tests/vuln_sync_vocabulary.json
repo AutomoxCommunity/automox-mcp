@@ -1,0 +1,182 @@
+{
+  "views": [
+    {
+      "slug": "awaiting_rescan",
+      "label": "Awaiting Tenable rescan"
+    },
+    {
+      "slug": "outside_coverage",
+      "label": "Outside Automox coverage"
+    },
+    {
+      "slug": "unmatched",
+      "label": "Unmatched"
+    },
+    {
+      "slug": "device",
+      "label": "Device view"
+    }
+  ],
+  "categories": [
+    {
+      "slug": "automox_working_on_it",
+      "label": "Automox is working on it",
+      "view": "unmatched"
+    },
+    {
+      "slug": "needs_setup_or_cleanup",
+      "label": "Needs setup or cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "tenable_data_gap",
+      "label": "Tenable data gap",
+      "view": "unmatched"
+    },
+    {
+      "slug": "under_investigation",
+      "label": "Under investigation",
+      "view": "unmatched"
+    }
+  ],
+  "reasons": [
+    {
+      "slug": "awaiting_rescan",
+      "label": null,
+      "category": null,
+      "view": "awaiting_rescan"
+    },
+    {
+      "slug": "unsupported_title",
+      "label": "Unsupported title",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "unsupported_version",
+      "label": "Unsupported version",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "component_software",
+      "label": "Component software",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "delivered_by_store",
+      "label": "Delivered by the Store",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "delivered_by_os",
+      "label": "Delivered by the OS",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "user_installed",
+      "label": "User installed",
+      "category": null,
+      "view": "outside_coverage"
+    },
+    {
+      "slug": "unsupported_os_version",
+      "label": "Unsupported OS version",
+      "category": null,
+      "view": "device"
+    },
+    {
+      "slug": "os_build_not_serviced",
+      "label": "OS build no longer serviced",
+      "category": null,
+      "view": "device"
+    },
+    {
+      "slug": "software_not_seen",
+      "label": "Automox doesn't see this software on the device",
+      "category": "automox_working_on_it",
+      "view": "unmatched"
+    },
+    {
+      "slug": "no_fix_in_automox_yet",
+      "label": "No fix available in Automox yet",
+      "category": "automox_working_on_it",
+      "view": "unmatched"
+    },
+    {
+      "slug": "could_not_match",
+      "label": "Automox couldn't match this finding",
+      "category": "automox_working_on_it",
+      "view": "unmatched"
+    },
+    {
+      "slug": "leftover_file",
+      "label": "Leftover file",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "outside_managed_installer",
+      "label": "Installed outside a managed installer",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "device_data_unavailable",
+      "label": "Automox has no current inventory for this device",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "update_pending",
+      "label": "Update pending on this device",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "update_check_failed",
+      "label": "Update check failed on this device",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "update_not_offered",
+      "label": "Update not offered to this device",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "update_not_offered_by_wsus",
+      "label": "Update not offered by WSUS",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "fix_not_in_channel",
+      "label": "Fix not in this device's repo channel",
+      "category": "needs_setup_or_cleanup",
+      "view": "unmatched"
+    },
+    {
+      "slug": "does_not_apply",
+      "label": "Doesn't apply to this device",
+      "category": "tenable_data_gap",
+      "view": "unmatched"
+    },
+    {
+      "slug": "no_fix_version_provided",
+      "label": "No fix version provided",
+      "category": "tenable_data_gap",
+      "view": "unmatched"
+    },
+    {
+      "slug": "cause_not_determined",
+      "label": "Cause not yet determined",
+      "category": "under_investigation",
+      "view": "unmatched"
+    }
+  ]
+}

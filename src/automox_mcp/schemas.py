@@ -963,7 +963,7 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
         None, max_length=20
     )
     category: list[VulnCategory] | None = None
-    # A lean row is about 260 tokens: 10 rows fit the default token budget.
+    # A lean row is about 260 to 300 tokens: 10 rows fit the default token budget.
     limit: int = Field(10, ge=1, le=500)
     cursor: str | None = None
 

@@ -983,6 +983,35 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     config_id: UUID | None = None
 
 
+# bulk-dispatch's own limits, checked before the call.
+_MAX_DISPATCH_DEVICE_IDS = 1000
+
+
+class VulnDispatchItem(ForbidExtraModel):
+    """One bulk-dispatch item: the ``dispatch`` object get_vulnerability_solution returns."""
+
+    solutionId: str = Field(min_length=1)
+    deviceIds: list[UUID] = Field(min_length=1, max_length=500)
+
+
+class RemediateVulnerabilitiesParams(ForbidExtraModel):
+    org_uuid: UUID
+    items: list[VulnDispatchItem] = Field(min_length=1, max_length=100)
+    config_id: UUID | None = None
+    reboot: bool = False
+    override_exclusion_windows: bool = False
+
+    @model_validator(mode="after")
+    def _cap_device_ids(self) -> RemediateVulnerabilitiesParams:
+        total = sum(len(item.deviceIds) for item in self.items)
+        if total > _MAX_DISPATCH_DEVICE_IDS:
+            raise ValueError(
+                f"items hold {total} device IDs; bulk-dispatch takes at most "
+                f"{_MAX_DISPATCH_DEVICE_IDS} per call. Split them across calls."
+            )
+        return self
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

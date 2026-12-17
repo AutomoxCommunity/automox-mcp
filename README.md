@@ -159,8 +159,9 @@ Applies only to self-hosted 2.x servers. Not applicable to the hosted 3.0+ serve
 | `AUTOMOX_API_KEY` | Yes | — | Automox API key (org-scoped recommended — see [key types](#1-get-your-automox-credentials)) |
 | `AUTOMOX_ACCOUNT_UUID` | Yes | — | Account UUID from Secrets & Keys |
 | `AUTOMOX_ORG_ID` | Recommended | — | Numeric organization ID (required by most tools) |
-| `AUTOMOX_MCP_READ_ONLY` | No | `false` | Disable all write operations (91 of 142 tools remain) |
+| `AUTOMOX_MCP_READ_ONLY` | No | `false` | Disable all write operations (91 of 143 tools remain) |
 | `AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS` | No | `false` | Opt in to the `apply_remediation_actions` tool, which patches/runs worklets on endpoints immediately. Off by default even in write mode. |
+| `AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES` | No | `false` | Opt in to the `remediate_vulnerabilities` tool, which patches vulnerability findings on up to 1000 solution and device pairs in one call. Off by default even in write mode. |
 | `AUTOMOX_MCP_ALLOW_SPLASHTOP_BULK_INSTALL_UNINSTALL` | No | `false` | Opt in to the `splashtop_bulk_install_uninstall` tool, which installs/uninstalls the Splashtop client across an entire server group in one call. Off by default even in write mode. |
 | `AUTOMOX_MCP_ALLOW_DELETE_DEVICE` | No | `false` | Opt in to the `delete_device` tool, which permanently deletes a device record and its history (`DELETE /servers/{id}`). Irreversible and not reconstructable through the MCP. Off by default even in write mode. |
 | `AUTOMOX_MCP_ALLOW_UPLOAD_POLICY_FILE` | No | `false` | Opt in to the `upload_policy_file` tool, which uploads a **local** installer file to a Required Software policy. Reads from the local filesystem, so it also requires `AUTOMOX_MCP_UPLOAD_ALLOWED_DIRS` and only works on the stdio (local) transport. Off by default even in write mode. |
@@ -193,7 +194,7 @@ Applies only to self-hosted 2.x servers. Not applicable to the hosted 3.0+ serve
 AUTOMOX_MCP_READ_ONLY=true
 ```
 
-Disables all write operations. Only read-only tools are registered (91 of 142). Useful for auditing and monitoring.
+Disables all write operations. Only read-only tools are registered (91 of 143). Useful for auditing and monitoring.
 
 ### Modular Loading
 
@@ -245,7 +246,7 @@ The Automox MCP server is designed for enterprise deployment with defense-in-dep
 
 **Highlights:**
 
-- **Read-only mode** (`AUTOMOX_MCP_READ_ONLY`) disables all 51 write tools
+- **Read-only mode** (`AUTOMOX_MCP_READ_ONLY`) disables all 52 write tools
 - **Module filtering** (`AUTOMOX_MCP_MODULES`) for least-privilege tool loading
 - **Correlation IDs** on every tool call, forwarded to Automox API as `X-Correlation-ID`
 - **Rate limiting** (30 calls/60s) with token budget estimation and auto-truncation
@@ -269,7 +270,7 @@ The Automox MCP server is designed for enterprise deployment with defense-in-dep
 **Capability model.** The server wraps **100% of the published Automox Console API and Webhooks API**, with a single deliberate exception — **secret-exposing endpoints are never wrapped** (API-key decrypt, password-setting). Every destructive operation is either *ask-first* (host confirmation) or *gated* behind a default-off env flag. Concretely, three categorical rules:
 
 - **Secrets are never handled** — the server never returns secret material and never lets the model set it. Credentials enter only via environment/config; decrypt endpoints are not wrapped, password-setting is excluded, and secret fields are redacted from every projection. This is the **only** intentional omission.
-- **Destructive operations are two-tier.** Single-target, recoverable actions are **ask-first** (`destructiveHint: true`, surfaced as a host confirmation dialog, disabled entirely by read-only mode). Operations where per-call confirmation can't protect you — fleet-scale, self-lockout, or arbitrary model-authored code execution — are **gated** behind explicit, default-off env flags (`AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS`, `AUTOMOX_MCP_ALLOW_SPLASHTOP_BULK_INSTALL_UNINSTALL`, `AUTOMOX_MCP_ALLOW_DELETE_DEVICE`). Device deletion is **gated**, not omitted.
+- **Destructive operations are two-tier.** Single-target, recoverable actions are **ask-first** (`destructiveHint: true`, surfaced as a host confirmation dialog, disabled entirely by read-only mode). Operations where per-call confirmation can't protect you — fleet-scale, self-lockout, or arbitrary model-authored code execution — are **gated** behind explicit, default-off env flags (`AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS`, `AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES`, `AUTOMOX_MCP_ALLOW_SPLASHTOP_BULK_INSTALL_UNINSTALL`, `AUTOMOX_MCP_ALLOW_DELETE_DEVICE`). Device deletion is **gated**, not omitted.
 
 The full coverage map, the gating principle, and every intentional omission are documented in [API Coverage & Intentional Omissions](docs/api-coverage.md).
 

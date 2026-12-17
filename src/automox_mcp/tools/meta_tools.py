@@ -148,6 +148,10 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
             "get_vulnerability_solution",
             "One solution and its devices; patchable adds bulk-dispatch IDs",
         ),
+        (
+            "remediate_vulnerabilities",
+            "Patch solutions on devices now (requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)",
+        ),
     ],
     "account": [
         ("invite_user_to_account", "Invite a user with zone assignments"),
@@ -219,6 +223,7 @@ _GATED_TOOLS: dict[str, str] = {
     "upload_policy_file": "AUTOMOX_MCP_ALLOW_UPLOAD_POLICY_FILE",
     "splashtop_bulk_install_uninstall": "AUTOMOX_MCP_ALLOW_SPLASHTOP_BULK_INSTALL_UNINSTALL",
     "apply_remediation_actions": "AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS",
+    "remediate_vulnerabilities": "AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES",
 }
 
 # Domains whose every entry is cross-listed from a home domain elsewhere.

@@ -1,6 +1,7 @@
 import json
 from typing import Any
 
+import httpx
 import pytest
 
 from automox_mcp.client import AutomoxAPIError, AutomoxClient, AutomoxRateLimitError
@@ -59,6 +60,7 @@ class StubAsyncClient:
         params: dict[str, Any] | None = None,
         json: dict[str, Any] | None = None,
         headers: dict[str, Any] | None = None,
+        timeout: Any = None,  # noqa: ASYNC109 - mirrors httpx.AsyncClient.request
     ) -> StubResponse:
         self.calls.append(
             {
@@ -67,6 +69,7 @@ class StubAsyncClient:
                 "params": params,
                 "json": json,
                 "headers": headers,
+                "timeout": timeout,
             }
         )
         if not self.responses:
@@ -101,6 +104,20 @@ async def test_get_success_uses_single_http_client():
     assert "Authorization" not in http_client.headers
     assert http_client.auth is not None
     assert client._api_key == "test-key"
+
+
+@pytest.mark.asyncio
+async def test_post_timeout_overrides_read_but_keeps_connect_short():
+    async with AutomoxClient(org_id=42) as client:
+        (http_client,) = StubAsyncClient.instances
+        http_client.responses = [StubResponse(json_data={}), StubResponse(json_data={})]
+        await client.post("/slow", json_data={}, timeout=60.0)
+        await client.post("/fast", json_data={})
+
+    slow, fast = http_client.calls
+    assert slow["timeout"] == httpx.Timeout(60.0, connect=15.0)
+    # Without timeout, the client default applies.
+    assert fast["timeout"] is None
 
 
 @pytest.mark.asyncio

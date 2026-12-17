@@ -167,6 +167,7 @@ class AutomoxClient:
         params: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         allow_text_response: bool = False,
+        timeout: float | None = None,  # noqa: ASYNC109 - httpx request timeout, not an asyncio scope
     ) -> AutomoxResponse:
         return await self._request(
             "POST",
@@ -175,6 +176,7 @@ class AutomoxClient:
             json_data=json_data,
             headers=headers,
             allow_text_response=allow_text_response,
+            timeout=timeout,
         )
 
     async def put(
@@ -236,6 +238,7 @@ class AutomoxClient:
         json_data: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         allow_text_response: bool = False,
+        timeout: float | None = None,  # noqa: ASYNC109 - httpx request timeout, not an asyncio scope
     ) -> AutomoxResponse:
         merged_headers, correlation_id = self._prepare_headers(headers)
         logger.debug(
@@ -246,6 +249,12 @@ class AutomoxClient:
             correlation_id,
         )
 
+        # Same split as post_multipart: connect stays short, read scales.
+        timeout_kwargs: dict[str, Any] = (
+            {}
+            if timeout is None
+            else {"timeout": httpx.Timeout(timeout, connect=min(15.0, timeout))}
+        )
         start = time.monotonic()
         try:
             response = await self._http.request(
@@ -254,6 +263,7 @@ class AutomoxClient:
                 params=params,  # type: ignore[arg-type]
                 json=json_data,
                 headers=merged_headers or None,
+                **timeout_kwargs,
             )
         except httpx.RequestError as exc:
             self._raise_network_error(exc, method, path, start, correlation_id)

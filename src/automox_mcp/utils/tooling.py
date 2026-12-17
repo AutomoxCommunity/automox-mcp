@@ -88,6 +88,19 @@ def is_remediation_allowed() -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def is_remediate_vulnerabilities_allowed() -> bool:
+    """Return True when bulk patch dispatch from vulnerability findings is enabled.
+
+    Gated by ``AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES`` (default off).
+    Controls the ``remediate_vulnerabilities`` tool, which patches up to 1000
+    solution and device pairs in one call: fleet scale, so opt-in even when
+    write mode is enabled. Separate from ``AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS``,
+    which also unlocks running worklets.
+    """
+    value = os.environ.get("AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES", "")
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def is_splashtop_bulk_allowed() -> bool:
     """Return True when fleet-scale Splashtop client deployment is explicitly enabled.
 

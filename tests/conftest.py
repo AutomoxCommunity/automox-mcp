@@ -183,6 +183,7 @@ class StubClient:
         params: Any = None,
         headers: Any = None,
         allow_text_response: bool = False,
+        timeout: Any = None,  # noqa: ASYNC109 - mirrors client.post (httpx timeout)
     ) -> Any:
         self.calls.append(("POST", path, json_data))
         return self._pop(self._post, path)

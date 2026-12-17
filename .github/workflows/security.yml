@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm -v "$PWD:/pwd" \
-            trufflesecurity/trufflehog:3.94.3@sha256:8837fd74692f6da826b51bc008b6bcf0dd2d70d31d06792673872a235d9b7e39 \
+            ghcr.io/trufflesecurity/trufflehog:3.94.3@sha256:8837fd74692f6da826b51bc008b6bcf0dd2d70d31d06792673872a235d9b7e39 \
             filesystem --directory=/pwd --results=verified,unknown --json --fail \
             | tee trufflehog.json
 

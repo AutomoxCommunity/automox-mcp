@@ -144,7 +144,10 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
         ("list_vuln_sync_configs", "Tenable/Rapid7 sync configs (config_id for findings)"),
         ("get_vulnerability_view_summary", "Finding counts for the four default views"),
         ("list_vulnerability_view", "A default view's findings by solution, filtered and paged"),
-        ("get_vulnerability_solution", "One solution's devices, and its bulk-dispatch ids"),
+        (
+            "get_vulnerability_solution",
+            "One solution and its devices; patchable adds bulk-dispatch IDs",
+        ),
     ],
     "account": [
         ("invite_user_to_account", "Invite a user with zone assignments"),

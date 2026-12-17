@@ -345,7 +345,7 @@
     },
     {
       "name": "get_vulnerability_solution",
-      "description": "One solution's devices, and its bulk-dispatch ids"
+      "description": "One solution and its devices; patchable adds bulk-dispatch IDs"
     },
     {
       "name": "get_vulnerability_view_summary",

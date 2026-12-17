@@ -1231,10 +1231,9 @@ async def run_readonly_tools() -> None:
         # 49e. get_vulnerability_solution for the first row of each view that has
         # one. Correct only when the solution echoes the key asked for, every
         # device has a deviceUuid, the list row's devices are all in the detail
-        # (dispatch.deviceIds for patchable, which is never cut; devices for the
-        # other views when none was omitted), and only patchable has a dispatch
-        # whose solutionId is the key. A wrong route (patchable vs unmatched) 404s, and a
-        # dispatch with other ids would pass a bare "got a response" check.
+        # (in dispatch.deviceIds for patchable, which is never cut; in devices
+        # for the other views, when none was omitted), and only patchable has a
+        # dispatch whose solutionId is the key.
         for cfg in configs if isinstance(configs, list) else []:
             checked = []
             ok = True

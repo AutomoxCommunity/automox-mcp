@@ -1229,56 +1229,68 @@ async def run_readonly_tools() -> None:
             )
 
         # 49e. get_vulnerability_solution for the first row of each view that has
-        # one. Correct only when the solution echoes the key asked for, every
-        # device has a deviceUuid, the list row's devices are all in the detail
-        # (in dispatch.deviceIds for patchable, which is never cut; in devices
-        # for the other views, when none was omitted), and only patchable has a
-        # dispatch whose solutionId is the key.
+        # one, paged to the end with next_device_offset. Correct only when every
+        # page echoes the key asked for, every device has a deviceUuid, the list
+        # row's devices are all among the pages' devices, a patchable page's
+        # dispatch has the key as solutionId and the page's device ids, and the
+        # other views have no dispatch. A failed list call fails the check; a
+        # config with no rows in any view passes as not exercised.
         for cfg in configs if isinstance(configs, list) else []:
             checked = []
             ok = True
             for view in ("patchable", "awaiting_rescan", "outside_coverage", "unmatched"):
-                page = await _safe_call(
+                listed = await _safe_call(
                     session,
                     "list_vulnerability_view",
                     {"view": view, "config_id": cfg["id"], "limit": 1},
                 )
-                rows = (page or {}).get("data", {}).get("solutions") or []
+                if listed is None:
+                    ok = False
+                    continue
+                rows = listed.get("data", {}).get("solutions") or []
                 if not rows:
                     continue
                 key = rows[0]["solutionKey"]
                 row_ids = {d.get("deviceUuid") for d in rows[0].get("devices") or []}
-                resp = await _safe_call(
-                    session,
-                    "get_vulnerability_solution",
-                    {"view": view, "solution_key": key, "config_id": cfg["id"]},
-                )
-                data = (resp or {}).get("data", {})
-                devices = data.get("devices")
-                dispatch = data.get("dispatch")
-                ok = ok and (
-                    data.get("solution", {}).get("solutionKey") == key
-                    and isinstance(devices, list)
-                    and len(devices) > 0
-                    and all(d.get("deviceUuid") for d in devices)
-                    and (
-                        dispatch is not None
-                        and dispatch.get("solutionId") == key
-                        and set(dispatch.get("deviceIds", [])) >= row_ids
-                        if view == "patchable"
-                        else dispatch is None
+                seen: set[str] = set()
+                offset: int | None = 0
+                pages = 0
+                while offset is not None and pages < 50:
+                    resp = await _safe_call(
+                        session,
+                        "get_vulnerability_solution",
+                        {
+                            "view": view,
+                            "solution_key": key,
+                            "config_id": cfg["id"],
+                            "device_offset": offset,
+                        },
+                    )
+                    data = (resp or {}).get("data", {})
+                    devices = data.get("devices")
+                    dispatch = data.get("dispatch")
+                    page_ids = [d.get("deviceUuid") for d in devices or []]
+                    ok = ok and (
+                        data.get("solution", {}).get("solutionKey") == key
+                        and isinstance(devices, list)
+                        and all(page_ids)
                         and (
-                            "devices_omitted" in data
-                            or {d["deviceUuid"] for d in devices} >= row_ids
+                            dispatch is not None
+                            and dispatch.get("solutionId") == key
+                            and dispatch.get("deviceIds") == page_ids
+                            if view == "patchable"
+                            else dispatch is None
                         )
                     )
-                )
+                    seen.update(page_ids)
+                    pagination = (resp or {}).get("metadata", {}).get("pagination", {})
+                    offset = pagination.get("next_device_offset")
+                    pages += 1
+                # Fewer than 50 pages: every device was read.
+                ok = ok and (offset is not None or seen >= row_ids)
                 checked.append(view)
-            record(
-                f"get_vulnerability_solution[{cfg.get('vendor')}]",
-                ok and bool(checked),
-                f"views={checked}",
-            )
+            detail = f"views={checked}" if checked else "no rows in any view: not exercised"
+            record(f"get_vulnerability_solution[{cfg.get('vendor')}]", ok, detail)
 
         # ================================================================
         # Policy Windows (tests 50–55)

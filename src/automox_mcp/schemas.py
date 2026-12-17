@@ -981,6 +981,10 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     view: VulnerabilityView
     solution_key: str = Field(min_length=1)
     config_id: UUID | None = None
+    device_offset: int = Field(0, ge=0)
+    # 20 devices with execution history, and 25 CVE ids, fit the default token
+    # budget (about 3,500 tokens).
+    device_limit: int = Field(20, ge=1, le=50)
 
 
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):

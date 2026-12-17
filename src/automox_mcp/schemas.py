@@ -968,7 +968,7 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
     # The budget halves a page once, so 20 is the most that surely fits after a
     # cut, even with rows half as large again.
     limit: int = Field(10, ge=1, le=20)
-    cursor: str | None = None
+    cursor: str | None = Field(None, max_length=2000)
 
     @model_validator(mode="after")
     def _category_needs_unmatched_view(self) -> ListVulnerabilityViewParams:
@@ -988,7 +988,7 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     # covering policies with long names, are about 3,100 tokens: under the
     # default token budget with room for longer device fields.
     device_limit: int = Field(15, ge=1, le=50)
-    device_cursor: str | None = None
+    device_cursor: str | None = Field(None, max_length=2000)
 
 
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):

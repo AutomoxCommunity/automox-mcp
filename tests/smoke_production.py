@@ -1230,15 +1230,30 @@ async def run_readonly_tools() -> None:
             )
 
         # 49e. get_vulnerability_solution for the first row of each view that has
-        # one, paged to the end with next_cursor. Correct only when every
-        # page echoes the key asked for, every device has a deviceUuid, the pages
-        # hold total_elements distinct devices, at least the list row's
-        # deviceCount (exactly it for patchable), a patchable page's
-        # dispatch has the key as solutionId and the page's device ids, and the
-        # other views have no dispatch. A failed list call fails the check; a
-        # config with no rows in any view passes as not exercised.
+        # one, paged to the end with next_cursor at the default device_limit (15).
+        # Correct only when every page echoes the key asked for, every device has
+        # a deviceUuid, the pages hold total_elements distinct devices, at least
+        # the list row's deviceCount (exactly it for patchable), a patchable
+        # page's dispatch has the key as solutionId and the page's device ids,
+        # and the other views have no dispatch. Patchable is exact because
+        # ax-vuln-sync builds the list row and the drilldown from the same
+        # generation's artifact, drops the same deleted devices and recomputes
+        # deviceCount from the devices left (solutions-reader.service.ts
+        # projectSolutionRow). The unmatched drilldown also holds the solution's
+        # devices in the other views, so there it is a floor. A page with
+        # metadata.truncated had devices cut to fit the token budget and, as
+        # documented, no next_cursor or dispatch: its devices are not counted and
+        # the same cursor is asked again at half the device_limit (kept for the
+        # rest of the walk), and the detail names the view and the limit it ended
+        # at. A walk is capped at 150 calls per view (2,250 devices at 15, enough
+        # for a typical prod solution of about 2,000 devices); a walk that hits
+        # the cap, or is still cut at device_limit=1, skips the count checks and
+        # the detail names it as not fully walked. A failed list call fails the
+        # check; a config with no rows in any view passes as not exercised.
         for cfg in configs if isinstance(configs, list) else []:
             checked = []
+            unwalked = []
+            shrunk = []
             ok = True
             for view in ("patchable", "awaiting_rescan", "outside_coverage", "unmatched"):
                 listed = await _safe_call(
@@ -1257,8 +1272,10 @@ async def run_readonly_tools() -> None:
                 total = None
                 seen: set[str] = set()
                 cursor: str | None = None
-                pages = 0
-                while (pages == 0 or cursor) and pages < 50:
+                limit = 15
+                calls = 0
+                done = False
+                while not done and calls < 150:
                     resp = await _safe_call(
                         session,
                         "get_vulnerability_solution",
@@ -1266,10 +1283,19 @@ async def run_readonly_tools() -> None:
                             "view": view,
                             "solution_key": key,
                             "config_id": cfg["id"],
+                            **({"device_limit": limit} if limit != 15 else {}),
                             **({"device_cursor": cursor} if cursor else {}),
                         },
                     )
+                    calls += 1
                     data = (resp or {}).get("data", {})
+                    meta = (resp or {}).get("metadata", {})
+                    if meta.get("truncated"):
+                        ok = ok and data.get("solution", {}).get("solutionKey") == key
+                        if limit == 1:
+                            break
+                        limit //= 2
+                        continue
                     devices = data.get("devices")
                     dispatch = data.get("dispatch")
                     page_ids = [d.get("deviceUuid") for d in devices or []]
@@ -1286,18 +1312,26 @@ async def run_readonly_tools() -> None:
                         )
                     )
                     seen.update(page_ids)
-                    pagination = (resp or {}).get("metadata", {}).get("pagination", {})
+                    pagination = meta.get("pagination", {})
                     cursor = pagination.get("next_cursor")
                     total = pagination.get("total_elements")
-                    pages += 1
-                # Fewer than 50 pages: every device was read.
-                ok = ok and isinstance(row_count, int) and isinstance(total, int)
-                if ok and cursor is None:
-                    ok = len(seen) == total and (
-                        total == row_count if view == "patchable" else total >= row_count
+                    done = not cursor
+                ok = ok and isinstance(row_count, int)
+                if limit != 15:
+                    shrunk.append(f"{view}:{limit}")
+                if not done:
+                    unwalked.append(view)
+                elif ok:
+                    ok = isinstance(total, int) and (
+                        len(seen) == total
+                        and (total == row_count if view == "patchable" else total >= row_count)
                     )
                 checked.append(view)
             detail = f"views={checked}" if checked else "no rows in any view: not exercised"
+            if shrunk:
+                detail += f" device_limit cut to fit: {shrunk}"
+            if unwalked:
+                detail += f" not fully walked (counts unchecked): {unwalked}"
             record(f"get_vulnerability_solution[{cfg.get('vendor')}]", ok, detail)
 
         # ================================================================

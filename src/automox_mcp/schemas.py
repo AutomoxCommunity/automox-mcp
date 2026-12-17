@@ -963,8 +963,10 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
         None, max_length=20
     )
     category: list[VulnCategory] | None = None
-    # A lean row is about 260 to 300 tokens: 10 rows fit the default token budget.
-    limit: int = Field(10, ge=1, le=500)
+    # A row without devices is about 160 to 380 tokens: 10 rows fit the default
+    # token budget. The budget halves a page once, so a page of 20 cut to 10 fits
+    # too; a higher limit could stay over budget after the cut.
+    limit: int = Field(10, ge=1, le=20)
     cursor: str | None = None
 
     @model_validator(mode="after")
@@ -981,10 +983,11 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     view: VulnerabilityView
     solution_key: str = Field(min_length=1)
     config_id: UUID | None = None
-    device_offset: int = Field(0, ge=0)
-    # 20 devices with execution history, and 25 CVE ids, fit the default token
-    # budget (about 3,500 tokens).
-    device_limit: int = Field(20, ge=1, le=50)
+    # 15 devices with execution history, and 10 each of CVE ids, plugins and
+    # covering policies with long names, are about 3,100 tokens: under the
+    # default token budget with room for longer device fields.
+    device_limit: int = Field(15, ge=1, le=50)
+    device_cursor: str | None = None
 
 
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):

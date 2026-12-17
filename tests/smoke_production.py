@@ -1123,12 +1123,13 @@ async def run_readonly_tools() -> None:
                 f"view_counts={counts}" if counts else str(data.get("message")),
             )
 
-        # 49c. list_vulnerability_view (patchable) for each config. Correct only when:
-        # every row has a solutionKey, the severity filter keeps only critical rows
-        # and never raises the total, a next_cursor fetches a second page with no
-        # row repeated, and a page at the default limit is not cut by the token
-        # budget. A dropped filter, a broken cursor or a default limit too large
-        # for real rows all pass a bare "got a response" check.
+        # 49c. list_vulnerability_view (patchable) for each config. Correct only
+        # when: every row has a solutionKey and no devices list, the severity
+        # filter keeps only critical rows and never raises the total, a
+        # next_cursor fetches a second page with no row repeated, and a page at
+        # the default limit is not cut by the token budget. A dropped filter, a
+        # broken cursor or a default limit too large for real rows all pass a
+        # bare "got a response" check.
         for cfg in configs if isinstance(configs, list) else []:
             args = {"view": "patchable", "config_id": cfg["id"], "limit": 2}
             first = await _safe_call(session, "list_vulnerability_view", args)
@@ -1145,7 +1146,7 @@ async def run_readonly_tools() -> None:
             nxt = fm.get("pagination", {}).get("next_cursor")
             ok = (
                 isinstance(rows, list)
-                and all(r.get("solutionKey") for r in rows)
+                and all(r.get("solutionKey") and "devices" not in r for r in rows)
                 and isinstance(fm.get("total"), int)
                 and isinstance(cm.get("total"), int)
                 and cm["total"] <= fm["total"]
@@ -1169,7 +1170,7 @@ async def run_readonly_tools() -> None:
             )
 
         # 49d. list_vulnerability_view for the three unmatched views. Correct only
-        # when every row has a solutionKey, lean devices and a reasons list whose
+        # when every row has a solutionKey, no devices list and a reasons list whose
         # entries all carry a label, and a category filter never raises the
         # unmatched total and keeps only rows with that category in reasons or
         # otherReasons. A dropped view or category param, unlabelled reasons or a
@@ -1191,7 +1192,7 @@ async def run_readonly_tools() -> None:
                     and all(
                         r.get("solutionKey")
                         and "cves" not in r
-                        and all(set(d) == {"deviceUuid"} for d in r.get("devices", []))
+                        and "devices" not in r
                         and isinstance(r.get("reasons"), list)
                         and all(x.get("label") for x in r["reasons"])
                         for r in rows
@@ -1229,9 +1230,10 @@ async def run_readonly_tools() -> None:
             )
 
         # 49e. get_vulnerability_solution for the first row of each view that has
-        # one, paged to the end with next_device_offset. Correct only when every
-        # page echoes the key asked for, every device has a deviceUuid, the list
-        # row's devices are all among the pages' devices, a patchable page's
+        # one, paged to the end with next_cursor. Correct only when every
+        # page echoes the key asked for, every device has a deviceUuid, the pages
+        # hold total_elements distinct devices, at least the list row's
+        # deviceCount (exactly it for patchable), a patchable page's
         # dispatch has the key as solutionId and the page's device ids, and the
         # other views have no dispatch. A failed list call fails the check; a
         # config with no rows in any view passes as not exercised.
@@ -1251,11 +1253,12 @@ async def run_readonly_tools() -> None:
                 if not rows:
                     continue
                 key = rows[0]["solutionKey"]
-                row_ids = {d.get("deviceUuid") for d in rows[0].get("devices") or []}
+                row_count = rows[0].get("deviceCount")
+                total = None
                 seen: set[str] = set()
-                offset: int | None = 0
+                cursor: str | None = None
                 pages = 0
-                while offset is not None and pages < 50:
+                while (pages == 0 or cursor) and pages < 50:
                     resp = await _safe_call(
                         session,
                         "get_vulnerability_solution",
@@ -1263,7 +1266,7 @@ async def run_readonly_tools() -> None:
                             "view": view,
                             "solution_key": key,
                             "config_id": cfg["id"],
-                            "device_offset": offset,
+                            **({"device_cursor": cursor} if cursor else {}),
                         },
                     )
                     data = (resp or {}).get("data", {})
@@ -1284,10 +1287,15 @@ async def run_readonly_tools() -> None:
                     )
                     seen.update(page_ids)
                     pagination = (resp or {}).get("metadata", {}).get("pagination", {})
-                    offset = pagination.get("next_device_offset")
+                    cursor = pagination.get("next_cursor")
+                    total = pagination.get("total_elements")
                     pages += 1
                 # Fewer than 50 pages: every device was read.
-                ok = ok and (offset is not None or seen >= row_ids)
+                ok = ok and isinstance(row_count, int) and isinstance(total, int)
+                if ok and cursor is None:
+                    ok = len(seen) == total and (
+                        total == row_count if view == "patchable" else total >= row_count
+                    )
                 checked.append(view)
             detail = f"views={checked}" if checked else "no rows in any view: not exercised"
             record(f"get_vulnerability_solution[{cfg.get('vendor')}]", ok, detail)

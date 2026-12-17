@@ -1228,6 +1228,59 @@ async def run_readonly_tools() -> None:
                 f"totals={totals} automox_working_on_it={cat_total}",
             )
 
+        # 49e. get_vulnerability_solution for the first row of each view that has
+        # one. Correct only when the solution echoes the key asked for, every
+        # device has a deviceUuid, the list row's devices are all in the detail
+        # (dispatch.deviceIds for patchable, which is never cut; devices for the
+        # other views when none was omitted), and only patchable has a dispatch
+        # whose solutionId is the key. A wrong route (patchable vs unmatched) 404s, and a
+        # dispatch with other ids would pass a bare "got a response" check.
+        for cfg in configs if isinstance(configs, list) else []:
+            checked = []
+            ok = True
+            for view in ("patchable", "awaiting_rescan", "outside_coverage", "unmatched"):
+                page = await _safe_call(
+                    session,
+                    "list_vulnerability_view",
+                    {"view": view, "config_id": cfg["id"], "limit": 1},
+                )
+                rows = (page or {}).get("data", {}).get("solutions") or []
+                if not rows:
+                    continue
+                key = rows[0]["solutionKey"]
+                row_ids = {d.get("deviceUuid") for d in rows[0].get("devices") or []}
+                resp = await _safe_call(
+                    session,
+                    "get_vulnerability_solution",
+                    {"view": view, "solution_key": key, "config_id": cfg["id"]},
+                )
+                data = (resp or {}).get("data", {})
+                devices = data.get("devices")
+                dispatch = data.get("dispatch")
+                ok = ok and (
+                    data.get("solution", {}).get("solutionKey") == key
+                    and isinstance(devices, list)
+                    and len(devices) > 0
+                    and all(d.get("deviceUuid") for d in devices)
+                    and (
+                        dispatch is not None
+                        and dispatch.get("solutionId") == key
+                        and set(dispatch.get("deviceIds", [])) >= row_ids
+                        if view == "patchable"
+                        else dispatch is None
+                        and (
+                            "devices_omitted" in data
+                            or {d["deviceUuid"] for d in devices} >= row_ids
+                        )
+                    )
+                )
+                checked.append(view)
+            record(
+                f"get_vulnerability_solution[{cfg.get('vendor')}]",
+                ok and bool(checked),
+                f"views={checked}",
+            )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

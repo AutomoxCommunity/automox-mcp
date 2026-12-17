@@ -976,6 +976,13 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
         return self
 
 
+class GetVulnerabilitySolutionParams(ForbidExtraModel):
+    org_uuid: UUID
+    view: VulnerabilityView
+    solution_key: str = Field(min_length=1)
+    config_id: UUID | None = None
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

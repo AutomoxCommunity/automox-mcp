@@ -537,7 +537,7 @@
     },
     {
       "name": "remediate_vulnerabilities",
-      "description": "Patch solutions on devices now (requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)"
+      "description": "Patch vulnerability findings now (requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)"
     },
     {
       "name": "remove_user_from_account",

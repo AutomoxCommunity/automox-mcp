@@ -991,10 +991,8 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     device_cursor: str | None = Field(None, max_length=2000)
 
 
-# bulk-dispatch's own limits, checked before the call.
-_MAX_DISPATCH_DEVICE_IDS = 1000
-
-
+# The API's limits, checked before the call: 1 to 100 items, 1 to 500 device IDs
+# each, 1,000 device IDs per call.
 class VulnDispatchItem(ForbidExtraModel):
     """One bulk-dispatch item: the ``dispatch`` object get_vulnerability_solution returns."""
 
@@ -1012,10 +1010,10 @@ class RemediateVulnerabilitiesParams(ForbidExtraModel):
     @model_validator(mode="after")
     def _cap_device_ids(self) -> RemediateVulnerabilitiesParams:
         total = sum(len(item.deviceIds) for item in self.items)
-        if total > _MAX_DISPATCH_DEVICE_IDS:
+        if total > 1000:
             raise ValueError(
-                f"items hold {total} device IDs; bulk-dispatch takes at most "
-                f"{_MAX_DISPATCH_DEVICE_IDS} per call. Split them across calls."
+                f"items hold {total} device IDs; bulk-dispatch takes at most 1,000 per "
+                "call. Split them across calls."
             )
         return self
 

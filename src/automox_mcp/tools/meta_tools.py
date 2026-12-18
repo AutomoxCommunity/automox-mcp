@@ -150,7 +150,8 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
         ),
         (
             "remediate_vulnerabilities",
-            "Patch solutions on devices now (requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)",
+            "Patch vulnerability findings now "
+            "(requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)",
         ),
     ],
     "account": [

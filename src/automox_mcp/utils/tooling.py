@@ -92,8 +92,8 @@ def is_remediate_vulnerabilities_allowed() -> bool:
     """Return True when bulk patch dispatch from vulnerability findings is enabled.
 
     Gated by ``AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES`` (default off).
-    Controls the ``remediate_vulnerabilities`` tool, which patches up to 1000
-    solution and device pairs in one call: fleet scale, so opt-in even when
+    Controls the ``remediate_vulnerabilities`` tool, which patches up to 1,000
+    device IDs in one call: fleet scale, so opt-in even when
     write mode is enabled. Separate from ``AUTOMOX_MCP_ALLOW_APPLY_REMEDIATION_ACTIONS``,
     which also unlocks running worklets.
     """

@@ -1018,6 +1018,12 @@ class RemediateVulnerabilitiesParams(ForbidExtraModel):
         return self
 
 
+class GetRemediationBatchStatusParams(ForbidExtraModel):
+    org_uuid: UUID
+    batch_id: UUID
+    config_id: UUID | None = None
+
+
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):
     pass
 

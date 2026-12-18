@@ -991,13 +991,20 @@ class GetVulnerabilitySolutionParams(ForbidExtraModel):
     device_cursor: str | None = Field(None, max_length=2000)
 
 
+_UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+
+
 # The API's limits, checked before the call: 1 to 100 items, 1 to 500 device IDs
 # each, 1,000 device IDs per call.
 class VulnDispatchItem(ForbidExtraModel):
     """One bulk-dispatch item: the ``dispatch`` object get_vulnerability_solution returns."""
 
     solutionId: str = Field(min_length=1)
-    deviceIds: list[UUID] = Field(min_length=1, max_length=500)
+    # Strings, not UUID: bulk-dispatch matches device IDs by exact string, so they
+    # are sent as get_vulnerability_solution gave them, not re-cased.
+    deviceIds: list[Annotated[str, Field(pattern=_UUID_PATTERN)]] = Field(
+        min_length=1, max_length=500
+    )
 
 
 class RemediateVulnerabilitiesParams(ForbidExtraModel):

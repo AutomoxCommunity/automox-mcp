@@ -208,6 +208,11 @@ class IdempotencyCache:
     concurrent requests with the same ``request_id``.  ``reserve()`` atomically
     checks for an existing entry *and* inserts an in-flight placeholder when
     none exists, closing the TOCTOU gap between check and store.
+
+    Per process, keyed on ``(request_id, tool_name)`` with no caller: correct when
+    one process holds one API key. A host that serves several API keys from one
+    process must add the caller to the key (the hosted deployment wraps this
+    cache to prefix each ``request_id`` with a hash of the caller's API key).
     """
 
     _MAX_ENTRIES = 1000

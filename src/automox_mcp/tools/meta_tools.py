@@ -153,6 +153,10 @@ _DOMAIN_CATALOG: dict[str, list[tuple[str, str]]] = {
             "Patch vulnerability findings now "
             "(requires AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES)",
         ),
+        (
+            "get_remediation_batch_status",
+            "Progress of a patch batch remediate_vulnerabilities started",
+        ),
     ],
     "account": [
         ("invite_user_to_account", "Invite a user with zone assignments"),

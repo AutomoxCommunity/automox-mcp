@@ -1334,6 +1334,24 @@ async def run_readonly_tools() -> None:
                 detail += f" not fully walked (counts unchecked): {unwalked}"
             record(f"get_vulnerability_solution[{cfg.get('vendor')}]", ok, detail)
 
+        # 49f. get_remediation_batch_status for a batch id no dispatch made. The
+        # smoke suite never dispatches, so no real batch exists to read. Correct
+        # only when the tool error is the not-found message naming this batch and
+        # config: ax-vuln-sync answers "Batch not found" only after it found the
+        # config, so a wrong route or config gives a different error.
+        missing_batch = "00000000-0000-4000-8000-000000000000"
+        for cfg in configs if isinstance(configs, list) else []:
+            result = await session.call_tool(
+                "get_remediation_batch_status",
+                arguments={"batch_id": missing_batch, "config_id": cfg["id"]},
+            )
+            text = _collect_text(result)
+            record(
+                f"get_remediation_batch_status not found[{cfg.get('vendor')}]",
+                result.isError and f"No patch batch {missing_batch} in config {cfg['id']}" in text,
+                text[:120],
+            )
+
         # ================================================================
         # Policy Windows (tests 50–55)
         # ================================================================

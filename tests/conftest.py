@@ -153,6 +153,8 @@ class StubClient:
         self._patch = {k: list(v) for k, v in (patch_responses or {}).items()}
         self._delete = {k: list(v) for k, v in (delete_responses or {}).items()}
         self.calls: list[tuple[str, str, Any]] = []
+        # The timeout of each POST, in call order.
+        self.post_timeouts: list[Any] = []
         # Sensible defaults; override in individual tests as needed.
         self.org_id: int | None = 42
         self.org_uuid: str | None = None
@@ -183,8 +185,10 @@ class StubClient:
         params: Any = None,
         headers: Any = None,
         allow_text_response: bool = False,
+        timeout: Any = None,  # noqa: ASYNC109 - mirrors client.post (httpx timeout)
     ) -> Any:
         self.calls.append(("POST", path, json_data))
+        self.post_timeouts.append(timeout)
         return self._pop(self._post, path)
 
     async def post_multipart(

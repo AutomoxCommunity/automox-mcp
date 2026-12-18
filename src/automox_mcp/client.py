@@ -49,6 +49,25 @@ class AutomoxRateLimitError(AutomoxAPIError):
     """Raised when Automox signals rate limiting."""
 
 
+def is_unclear(exc: AutomoxAPIError) -> bool:
+    """True when *exc* does not prove that the API refused the request.
+
+    Only a 4xx other than 408 and 499 (timeouts) is a clear refusal; 0 means no
+    response, and a 2xx here is a reply that is not JSON.
+    """
+    status = exc.status_code
+    return status in (408, 499) or not 400 <= status < 500
+
+
+# The client's default timeout, and the connect timeout of a per-call override.
+_DEFAULT_TIMEOUT_SECONDS = 15.0
+
+
+def _timeout_override(timeout: float) -> httpx.Timeout:
+    """A per-call timeout: connect stays short, read/write/pool scale to *timeout*."""
+    return httpx.Timeout(timeout, connect=min(_DEFAULT_TIMEOUT_SECONDS, timeout))
+
+
 class AutomoxClient:
     """Small HTTP client for the various Automox APIs."""
 
@@ -121,7 +140,7 @@ class AutomoxClient:
             "Content-Type": "application/json",
         }
 
-        timeout = httpx.Timeout(15.0)
+        timeout = httpx.Timeout(_DEFAULT_TIMEOUT_SECONDS)
 
         self._http = httpx.AsyncClient(
             base_url="https://console.automox.com/api",
@@ -167,7 +186,10 @@ class AutomoxClient:
         params: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         allow_text_response: bool = False,
+        timeout: float | None = None,  # noqa: ASYNC109 - httpx request timeout, not an asyncio scope
     ) -> AutomoxResponse:
+        """POST *json_data*. ``timeout`` (seconds) overrides the client default for
+        this call, with the same connect and read split as ``post_multipart``."""
         return await self._request(
             "POST",
             path,
@@ -175,6 +197,7 @@ class AutomoxClient:
             json_data=json_data,
             headers=headers,
             allow_text_response=allow_text_response,
+            timeout=timeout,
         )
 
     async def put(
@@ -236,6 +259,7 @@ class AutomoxClient:
         json_data: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         allow_text_response: bool = False,
+        timeout: float | None = None,  # noqa: ASYNC109 - httpx request timeout, not an asyncio scope
     ) -> AutomoxResponse:
         merged_headers, correlation_id = self._prepare_headers(headers)
         logger.debug(
@@ -246,6 +270,9 @@ class AutomoxClient:
             correlation_id,
         )
 
+        timeout_kwargs: dict[str, Any] = (
+            {} if timeout is None else {"timeout": _timeout_override(timeout)}
+        )
         start = time.monotonic()
         try:
             response = await self._http.request(
@@ -254,6 +281,7 @@ class AutomoxClient:
                 params=params,  # type: ignore[arg-type]
                 json=json_data,
                 headers=merged_headers or None,
+                **timeout_kwargs,
             )
         except httpx.RequestError as exc:
             self._raise_network_error(exc, method, path, start, correlation_id)
@@ -297,7 +325,7 @@ class AutomoxClient:
         start = time.monotonic()
         build_kwargs: dict[str, Any] = {}
         if timeout is not None:
-            build_kwargs["timeout"] = httpx.Timeout(timeout, connect=min(15.0, timeout))
+            build_kwargs["timeout"] = _timeout_override(timeout)
         try:
             request = self._http.build_request(
                 "POST",

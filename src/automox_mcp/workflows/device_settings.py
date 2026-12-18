@@ -12,6 +12,7 @@ from typing import Any, NoReturn
 from urllib.parse import quote
 
 from ..client import AutomoxAPIError, AutomoxClient
+from ..client import is_unclear as _is_unclear
 from ..utils.response import build_pagination_metadata
 
 _BASE = "/organizations/{org_uuid}/scan/device-settings"
@@ -91,12 +92,6 @@ def _raise_with_guidance(exc: AutomoxAPIError) -> NoReturn:
     if found is exc:
         raise exc
     raise found from exc
-
-
-def _is_unclear(exc: AutomoxAPIError) -> bool:
-    # Only a 4xx other than 408 and 499 (timeouts) is a clear refusal; 0 means no response.
-    status = exc.status_code
-    return status in (408, 499) or not 400 <= status < 500
 
 
 def build_setting_value(

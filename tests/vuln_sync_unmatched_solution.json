@@ -1,0 +1,144 @@
+{
+  "solutionKey": "326870",
+  "solutionText": "KB5101650: Windows 11 Version 24H2 / Windows 11 Version 25H2 Security Update (July 2026)",
+  "ref": "https://www.tenable.com/plugins/nessus/326870",
+  "patchType": "patch",
+  "supported": true,
+  "severity": "critical",
+  "requiresReboot": false,
+  "isNew": false,
+  "maxVprScore": 9.5,
+  "isKev": false,
+  "maxEpssScore": 0.05321,
+  "detectionConfidence": "confirmed",
+  "deviceCount": 2,
+  "cveCount": 378,
+  "devices": [
+    {
+      "deviceUuid": "77777770-7777-4777-8777-777777777770",
+      "hostname": "host-00.example.internal",
+      "customName": "HOST-00",
+      "lastScanFailed": false,
+      "lastRefreshTime": "2026-12-01T00:00:00.000Z",
+      "lastDisconnectTime": null,
+      "osFamily": "Windows",
+      "ipAddress": "192.0.2.10",
+      "lastSeenAt": "2026-12-01T00:00:00.000Z",
+      "firstFound": "2026-12-01T00:00:00.000Z",
+      "daysExposed": 28,
+      "patchStatus": "Installed",
+      "deviceMatchStrategy": "cloud",
+      "matchScore": 1,
+      "findingKey": "0000000000000000000000000000000000000000000000000000000000000000",
+      "installedPackageName": "KB5132061",
+      "installedPackageVersionId": "4345695",
+      "packageMatchStrategy": "cve",
+      "matchLane": "windows_kb",
+      "patchSupport": "first_party",
+      "installScope": "machine",
+      "bindDiagnostic": "os_lane",
+      "productCpe": "cpe:/o:microsoft:windows_11_24h2",
+      "pathClass": "os_dir",
+      "uniformPathClass": true,
+      "detectedVersions": [
+        "10.0.26100.6901"
+      ],
+      "detectionConfidence": "confirmed",
+      "covered": true,
+      "coveringPolicyIds": [
+        1001,
+        1002
+      ],
+      "customerReason": "awaiting_rescan",
+      "deviceFreshness": "fresh"
+    },
+    {
+      "deviceUuid": "77777771-7777-4777-8777-777777777771",
+      "hostname": "host-01.example.internal",
+      "customName": "HOST-01",
+      "lastScanFailed": false,
+      "lastRefreshTime": "2026-12-01T00:00:00.000Z",
+      "lastDisconnectTime": null,
+      "osFamily": "Windows",
+      "ipAddress": "192.0.2.11",
+      "lastSeenAt": "2026-12-01T00:00:00.000Z",
+      "firstFound": "2026-12-01T00:00:00.000Z",
+      "daysExposed": 28,
+      "patchStatus": "Installed",
+      "deviceMatchStrategy": "cloud",
+      "matchScore": 1,
+      "findingKey": "1111111111111111111111111111111111111111111111111111111111111111",
+      "installedPackageName": "KB5132061",
+      "installedPackageVersionId": "4345695",
+      "packageMatchStrategy": "cve",
+      "matchLane": "windows_kb",
+      "patchSupport": "first_party",
+      "installScope": "machine",
+      "bindDiagnostic": "os_lane",
+      "productCpe": "cpe:/o:microsoft:windows_11_24h2",
+      "pathClass": "os_dir",
+      "uniformPathClass": true,
+      "detectedVersions": [
+        "10.0.26100.6901"
+      ],
+      "detectionConfidence": "confirmed",
+      "covered": true,
+      "coveringPolicyIds": [
+        1001,
+        1002
+      ],
+      "customerReason": "awaiting_rescan",
+      "deviceFreshness": "fresh"
+    }
+  ],
+  "cves": [
+    {
+      "id": "CVE-2026-33842",
+      "ref": "https://nvd.nist.gov/vuln/detail/CVE-2026-33842",
+      "severity": "medium",
+      "cvss3Score": 5.5,
+      "isKev": false,
+      "epssScore": 0.00448
+    },
+    {
+      "id": "CVE-2026-34328",
+      "ref": "https://nvd.nist.gov/vuln/detail/CVE-2026-34328",
+      "severity": "medium",
+      "cvss3Score": 5.5,
+      "isKev": false,
+      "epssScore": 0.00448
+    }
+  ],
+  "policyCoverage": "Covered",
+  "coveringPolicies": [
+    {
+      "id": 1001,
+      "name": "Policy 1",
+      "policyTypeName": "patch",
+      "notifyUser": false,
+      "scheduleDays": 254,
+      "scheduleWeeksOfMonth": 62,
+      "scheduleMonths": 8190,
+      "scheduleTime": "17:00:00",
+      "group": {
+        "id": 2001,
+        "name": ""
+      }
+    },
+    {
+      "id": 1002,
+      "name": "Policy 2",
+      "policyTypeName": "patch",
+      "notifyUser": true,
+      "scheduleDays": 0,
+      "scheduleWeeksOfMonth": 0,
+      "scheduleMonths": 0,
+      "scheduleTime": "00:00:00",
+      "group": {
+        "id": 2001,
+        "name": ""
+      }
+    }
+  ],
+  "policyCoverageScope": "awaiting_rescan"
+}

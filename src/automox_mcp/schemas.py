@@ -963,9 +963,12 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
         None, max_length=20
     )
     category: list[VulnCategory] | None = None
-    # A lean row is about 260 to 300 tokens: 10 rows fit the default token budget.
-    limit: int = Field(10, ge=1, le=500)
-    cursor: str | None = None
+    # A row without devices, with at most 3 plugins and 3 covering policies, is
+    # about 160 to 230 tokens on real data: 10 rows fit the default token budget.
+    # The budget halves a page once, so 20 is the most that surely fits after a
+    # cut, even with rows half as large again.
+    limit: int = Field(10, ge=1, le=20)
+    cursor: str | None = Field(None, max_length=2000)
 
     @model_validator(mode="after")
     def _category_needs_unmatched_view(self) -> ListVulnerabilityViewParams:
@@ -974,6 +977,18 @@ class ListVulnerabilityViewParams(ForbidExtraModel):
         if self.category and self.view != "unmatched":
             raise ValueError("category applies only to view='unmatched'")
         return self
+
+
+class GetVulnerabilitySolutionParams(ForbidExtraModel):
+    org_uuid: UUID
+    view: VulnerabilityView
+    solution_key: str = Field(min_length=1)
+    config_id: UUID | None = None
+    # 15 devices with execution history, and 10 each of CVE ids, plugins and
+    # covering policies with long names, are about 3,100 tokens: under the
+    # default token budget with room for longer device fields.
+    device_limit: int = Field(15, ge=1, le=50)
+    device_cursor: str | None = Field(None, max_length=2000)
 
 
 class GetActionSetUploadFormatsParams(OrgIdRequiredMixin, ForbidExtraModel):

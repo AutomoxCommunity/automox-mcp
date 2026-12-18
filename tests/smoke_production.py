@@ -1123,12 +1123,13 @@ async def run_readonly_tools() -> None:
                 f"view_counts={counts}" if counts else str(data.get("message")),
             )
 
-        # 49c. list_vulnerability_view (patchable) for each config. Correct only when:
-        # every row has a solutionKey, the severity filter keeps only critical rows
-        # and never raises the total, a next_cursor fetches a second page with no
-        # row repeated, and a page at the default limit is not cut by the token
-        # budget. A dropped filter, a broken cursor or a default limit too large
-        # for real rows all pass a bare "got a response" check.
+        # 49c. list_vulnerability_view (patchable) for each config. Correct only
+        # when: every row has a solutionKey and no devices list, the severity
+        # filter keeps only critical rows and never raises the total, a
+        # next_cursor fetches a second page with no row repeated, and a page at
+        # the default limit is not cut by the token budget. A dropped filter, a
+        # broken cursor or a default limit too large for real rows all pass a
+        # bare "got a response" check.
         for cfg in configs if isinstance(configs, list) else []:
             args = {"view": "patchable", "config_id": cfg["id"], "limit": 2}
             first = await _safe_call(session, "list_vulnerability_view", args)
@@ -1145,7 +1146,7 @@ async def run_readonly_tools() -> None:
             nxt = fm.get("pagination", {}).get("next_cursor")
             ok = (
                 isinstance(rows, list)
-                and all(r.get("solutionKey") for r in rows)
+                and all(r.get("solutionKey") and "devices" not in r for r in rows)
                 and isinstance(fm.get("total"), int)
                 and isinstance(cm.get("total"), int)
                 and cm["total"] <= fm["total"]
@@ -1169,7 +1170,7 @@ async def run_readonly_tools() -> None:
             )
 
         # 49d. list_vulnerability_view for the three unmatched views. Correct only
-        # when every row has a solutionKey, lean devices and a reasons list whose
+        # when every row has a solutionKey, no devices list and a reasons list whose
         # entries all carry a label, and a category filter never raises the
         # unmatched total and keeps only rows with that category in reasons or
         # otherReasons. A dropped view or category param, unlabelled reasons or a
@@ -1191,7 +1192,7 @@ async def run_readonly_tools() -> None:
                     and all(
                         r.get("solutionKey")
                         and "cves" not in r
-                        and all(set(d) == {"deviceUuid"} for d in r.get("devices", []))
+                        and "devices" not in r
                         and isinstance(r.get("reasons"), list)
                         and all(x.get("label") for x in r["reasons"])
                         for r in rows
@@ -1229,56 +1230,109 @@ async def run_readonly_tools() -> None:
             )
 
         # 49e. get_vulnerability_solution for the first row of each view that has
-        # one. Correct only when the solution echoes the key asked for, every
-        # device has a deviceUuid, the list row's devices are all in the detail
-        # (in dispatch.deviceIds for patchable, which is never cut; in devices
-        # for the other views, when none was omitted), and only patchable has a
-        # dispatch whose solutionId is the key.
+        # one, paged to the end with next_cursor at the default device_limit (15).
+        # Correct only when every page echoes the key asked for, every device has
+        # a deviceUuid, the pages hold total_elements distinct devices, at least
+        # the list row's deviceCount (exactly it for patchable), a patchable
+        # page's dispatch has the key as solutionId and the page's device ids,
+        # and the other views have no dispatch. Patchable is exact because
+        # ax-vuln-sync builds the list row and the drilldown from the same
+        # generation's artifact, drops the same deleted devices and recomputes
+        # deviceCount from the devices left (solutions-reader.service.ts
+        # projectSolutionRow). The unmatched drilldown also holds the solution's
+        # devices in the other views, so there it is a floor. A page with
+        # metadata.truncated had devices cut to fit the token budget and, as
+        # documented, no next_cursor or dispatch: its devices are not counted and
+        # the same cursor is asked again at half the device_limit (kept for the
+        # rest of the walk), and the detail names the view and the limit it ended
+        # at. A walk is capped at 150 calls per view (2,250 devices at 15, enough
+        # for a typical prod solution of about 2,000 devices); a walk that hits
+        # the cap, or is still cut at device_limit=1, skips the count checks and
+        # the detail names it as not fully walked. A failed list call fails the
+        # check; a config with no rows in any view passes as not exercised.
         for cfg in configs if isinstance(configs, list) else []:
             checked = []
+            unwalked = []
+            shrunk = []
             ok = True
             for view in ("patchable", "awaiting_rescan", "outside_coverage", "unmatched"):
-                page = await _safe_call(
+                listed = await _safe_call(
                     session,
                     "list_vulnerability_view",
                     {"view": view, "config_id": cfg["id"], "limit": 1},
                 )
-                rows = (page or {}).get("data", {}).get("solutions") or []
+                if listed is None:
+                    ok = False
+                    continue
+                rows = listed.get("data", {}).get("solutions") or []
                 if not rows:
                     continue
                 key = rows[0]["solutionKey"]
-                row_ids = {d.get("deviceUuid") for d in rows[0].get("devices") or []}
-                resp = await _safe_call(
-                    session,
-                    "get_vulnerability_solution",
-                    {"view": view, "solution_key": key, "config_id": cfg["id"]},
-                )
-                data = (resp or {}).get("data", {})
-                devices = data.get("devices")
-                dispatch = data.get("dispatch")
-                ok = ok and (
-                    data.get("solution", {}).get("solutionKey") == key
-                    and isinstance(devices, list)
-                    and len(devices) > 0
-                    and all(d.get("deviceUuid") for d in devices)
-                    and (
-                        dispatch is not None
-                        and dispatch.get("solutionId") == key
-                        and set(dispatch.get("deviceIds", [])) >= row_ids
-                        if view == "patchable"
-                        else dispatch is None
+                row_count = rows[0].get("deviceCount")
+                total = None
+                seen: set[str] = set()
+                cursor: str | None = None
+                limit = 15
+                calls = 0
+                done = False
+                while not done and calls < 150:
+                    resp = await _safe_call(
+                        session,
+                        "get_vulnerability_solution",
+                        {
+                            "view": view,
+                            "solution_key": key,
+                            "config_id": cfg["id"],
+                            **({"device_limit": limit} if limit != 15 else {}),
+                            **({"device_cursor": cursor} if cursor else {}),
+                        },
+                    )
+                    calls += 1
+                    data = (resp or {}).get("data", {})
+                    meta = (resp or {}).get("metadata", {})
+                    if meta.get("truncated"):
+                        ok = ok and data.get("solution", {}).get("solutionKey") == key
+                        if limit == 1:
+                            break
+                        limit //= 2
+                        continue
+                    devices = data.get("devices")
+                    dispatch = data.get("dispatch")
+                    page_ids = [d.get("deviceUuid") for d in devices or []]
+                    ok = ok and (
+                        data.get("solution", {}).get("solutionKey") == key
+                        and isinstance(devices, list)
+                        and all(page_ids)
                         and (
-                            "devices_omitted" in data
-                            or {d["deviceUuid"] for d in devices} >= row_ids
+                            dispatch is not None
+                            and dispatch.get("solutionId") == key
+                            and dispatch.get("deviceIds") == page_ids
+                            if view == "patchable"
+                            else dispatch is None
                         )
                     )
-                )
+                    seen.update(page_ids)
+                    pagination = meta.get("pagination", {})
+                    cursor = pagination.get("next_cursor")
+                    total = pagination.get("total_elements")
+                    done = not cursor
+                ok = ok and isinstance(row_count, int)
+                if limit != 15:
+                    shrunk.append(f"{view}:{limit}")
+                if not done:
+                    unwalked.append(view)
+                elif ok:
+                    ok = isinstance(total, int) and (
+                        len(seen) == total
+                        and (total == row_count if view == "patchable" else total >= row_count)
+                    )
                 checked.append(view)
-            record(
-                f"get_vulnerability_solution[{cfg.get('vendor')}]",
-                ok and bool(checked),
-                f"views={checked}",
-            )
+            detail = f"views={checked}" if checked else "no rows in any view: not exercised"
+            if shrunk:
+                detail += f" device_limit cut to fit: {shrunk}"
+            if unwalked:
+                detail += f" not fully walked (counts unchecked): {unwalked}"
+            record(f"get_vulnerability_solution[{cfg.get('vendor')}]", ok, detail)
 
         # ================================================================
         # Policy Windows (tests 50–55)

@@ -349,7 +349,7 @@
     },
     {
       "name": "get_vulnerability_view_summary",
-      "description": "Finding counts for the four default views"
+      "description": "Row counts for the four default views"
     },
     {
       "name": "get_webhook",

@@ -627,6 +627,8 @@ async def run_readonly_tools() -> None:
         # 17. policy_execution_timeline (needs policy_uuid)
         # Try each policy until we find one with execution history
         exec_token: str | None = None
+        runs_found = False
+        timeline_failed = False
         timeline_tested = False
         candidates = [policy_uuid] if policy_uuid else []
         candidates += [p.get("policy_uuid") for p in policy_list[1:5] if p.get("policy_uuid")]
@@ -639,6 +641,8 @@ async def run_readonly_tools() -> None:
             if not timeline_tested:
                 record("policy_execution_timeline", resp is not None, _count_or_err(resp))
                 timeline_tested = True
+            if resp is None:
+                timeline_failed = True
             if resp and resp.get("data"):
                 tl_data = resp["data"]
                 runs = (
@@ -647,6 +651,7 @@ async def run_readonly_tools() -> None:
                     else _extract_list(tl_data)
                 )
                 if runs:
+                    runs_found = True
                     exec_token = runs[0].get("exec_token") or runs[0].get("execution_token")
                     policy_uuid = candidate_uuid  # use this policy for run_results
                     break
@@ -901,12 +906,18 @@ async def run_readonly_tools() -> None:
                 {"policy_uuid": policy_uuid, "exec_token": exec_token, "limit": 2},
             )
             record("policy_run_results", resp is not None, _count_or_err(resp))
+        elif runs_found:
+            # A run without either token field means the field was renamed upstream.
+            record("policy_run_results", False, "runs found but no exec_token")
+        elif timeline_failed:
+            # A failed read is not proof that the policy has no runs.
+            record("policy_run_results", False, "skipped — a policy_execution_timeline read failed")
+        elif policy_uuid:
+            # Every policy checked answered with no runs, so there is no exec_token:
+            # no data, not a failure.
+            record("policy_run_results", True, "skipped — no runs in checked policies (OK)")
         else:
-            record(
-                "policy_run_results",
-                False,
-                f"skipped — policy_uuid={policy_uuid}, exec_token={exec_token}",
-            )
+            record("policy_run_results", False, "skipped — no policy_uuid")
 
         # ================================================================
         # Phase 3 tools (tests 35–49)
@@ -1236,10 +1247,9 @@ async def run_readonly_tools() -> None:
         # the list row's deviceCount (exactly it for patchable), a patchable
         # page's dispatch has the key as solutionId and the page's device ids,
         # and the other views have no dispatch. Patchable is exact because
-        # ax-vuln-sync builds the list row and the drilldown from the same
-        # generation's artifact, drops the same deleted devices and recomputes
-        # deviceCount from the devices left (solutions-reader.service.ts
-        # projectSolutionRow). The unmatched drilldown also holds the solution's
+        # the vuln-sync API builds the list row and the drilldown from the same
+        # sync's data, drops the same deleted devices and recomputes
+        # deviceCount from the devices left. The unmatched drilldown also holds the solution's
         # devices in the other views, so there it is a floor. A page with
         # metadata.truncated had devices cut to fit the token budget and, as
         # documented, no next_cursor or dispatch: its devices are not counted and
@@ -1337,7 +1347,7 @@ async def run_readonly_tools() -> None:
         # 49f. get_remediation_batch_status for a batch id no dispatch made. The
         # smoke suite never dispatches, so no real batch exists to read. Correct
         # only when the tool error is the not-found message naming this batch and
-        # config: ax-vuln-sync answers "Batch not found" only after it found the
+        # config: the vuln-sync API answers "Batch not found" only after it found the
         # config, so a wrong route or config gives a different error.
         missing_batch = "00000000-0000-4000-8000-000000000000"
         for cfg in configs if isinstance(configs, list) else []:

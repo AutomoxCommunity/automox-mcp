@@ -1235,10 +1235,9 @@ async def run_readonly_tools() -> None:
         # the list row's deviceCount (exactly it for patchable), a patchable
         # page's dispatch has the key as solutionId and the page's device ids,
         # and the other views have no dispatch. Patchable is exact because
-        # ax-vuln-sync builds the list row and the drilldown from the same
-        # generation's artifact, drops the same deleted devices and recomputes
-        # deviceCount from the devices left (solutions-reader.service.ts
-        # projectSolutionRow). The unmatched drilldown also holds the solution's
+        # the vuln-sync API builds the list row and the drilldown from the same
+        # sync's data, drops the same deleted devices and recomputes
+        # deviceCount from the devices left. The unmatched drilldown also holds the solution's
         # devices in the other views, so there it is a floor. A page with
         # metadata.truncated had devices cut to fit the token budget and, as
         # documented, no next_cursor or dispatch: its devices are not counted and
@@ -1336,7 +1335,7 @@ async def run_readonly_tools() -> None:
         # 49f. get_remediation_batch_status for a batch id no dispatch made. The
         # smoke suite never dispatches, so no real batch exists to read. Correct
         # only when the tool error is the not-found message naming this batch and
-        # config: ax-vuln-sync answers "Batch not found" only after it found the
+        # config: the vuln-sync API answers "Batch not found" only after it found the
         # config, so a wrong route or config gives a different error.
         missing_batch = "00000000-0000-4000-8000-000000000000"
         for cfg in configs if isinstance(configs, list) else []:

@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Vulnerability findings text is vendor-neutral and names no internal services.** The awaiting rescan view now waits for "the next scanner scan" (Tenable or Rapid7), and the stuck-batch message of `get_remediation_batch_status` says Automox never counts the devices as done. The README module list now includes `vulnerability_findings` and `splashtop`, and the `discover_capabilities` domain list in the tool reference includes `vulnerability_findings`.
+- **Vulnerability findings text is vendor-neutral and names no internal services.** The awaiting rescan view now waits for "the next vulnerability scan" (Tenable or Rapid7), and the stuck-batch message of `get_remediation_batch_status` says Automox never counts the devices as done. The README module list now includes `vulnerability_findings` and `splashtop`, and the `discover_capabilities` domain list in the tool reference includes `vulnerability_findings`.
 
 ## [2.2.11] - 2026-12-07
 

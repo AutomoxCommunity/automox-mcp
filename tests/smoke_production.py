@@ -628,6 +628,7 @@ async def run_readonly_tools() -> None:
         # Try each policy until we find one with execution history
         exec_token: str | None = None
         runs_found = False
+        timeline_failed = False
         timeline_tested = False
         candidates = [policy_uuid] if policy_uuid else []
         candidates += [p.get("policy_uuid") for p in policy_list[1:5] if p.get("policy_uuid")]
@@ -640,6 +641,8 @@ async def run_readonly_tools() -> None:
             if not timeline_tested:
                 record("policy_execution_timeline", resp is not None, _count_or_err(resp))
                 timeline_tested = True
+            if resp is None:
+                timeline_failed = True
             if resp and resp.get("data"):
                 tl_data = resp["data"]
                 runs = (
@@ -906,10 +909,13 @@ async def run_readonly_tools() -> None:
         elif runs_found:
             # A run without either token field means the field was renamed upstream.
             record("policy_run_results", False, "runs found but no exec_token")
+        elif timeline_failed:
+            # A failed read is not proof that the policy has no runs.
+            record("policy_run_results", False, "skipped — a policy_execution_timeline read failed")
         elif policy_uuid:
-            # None of the first 5 policies has run, so there is no exec_token: no
-            # data, not a failure.
-            record("policy_run_results", True, "skipped — no runs in first 5 policies (OK)")
+            # Every policy checked answered with no runs, so there is no exec_token:
+            # no data, not a failure.
+            record("policy_run_results", True, "skipped — no runs in checked policies (OK)")
         else:
             record("policy_run_results", False, "skipped — no policy_uuid")
 

@@ -131,7 +131,7 @@ wheels = [
 
 [[package]]
 name = "automox-mcp"
-version = "2.2.11"
+version = "2.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "authlib" },

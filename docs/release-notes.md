@@ -1,5 +1,10 @@
 # Release notes
 
+### v2.3.0 — Vulnerability findings from Tenable and Rapid7 (2026-12-18) [Feature]
+
+**Ask your assistant which scanner findings Automox can patch, why the rest cannot, and patch them.** For an organization with a Tenable or Rapid7 connection, your assistant can now count the solutions in each view the console shows (patchable, awaiting rescan, outside coverage, unmatched), list them by solution with severity, OS and known-exploited filters, explain why devices are not patchable, and open one solution to see the devices it affects. It can then send those devices to the same patch dispatch as the console's Patch and Patch & Restart buttons, and follow the batch until it finishes. The server now offers 144 tools across 20 domains.
+Caveat: Patching is off by default, since one call can patch up to 1,000 devices; it can be turned on only where you run the server yourself, with `AUTOMOX_MCP_ALLOW_REMEDIATE_VULNERABILITIES`, and not in the Claude Desktop extension or the hosted server. Needs a connected Tenable or Rapid7 vulnerability sync.
+
 ### v2.2.11 — Per-device settings (2026-12-07) [Feature]
 
 **Change scan interval, OS auto update and Windows update source on individual devices, straight from your assistant.** In organizations where devices own their settings, your assistant can now start a settings change on up to 500 devices at a time, either giving them a value or returning them to the organization's default, follow the job until it finishes, cancel it, and add new scan intervals or WSUS servers to the organization's list. When a server group save is refused because devices own these settings, the error now points to the per-device tools. The server now offers 138 tools across 19 domains.

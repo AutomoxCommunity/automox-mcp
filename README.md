@@ -204,7 +204,7 @@ Load only the tool modules you need:
 AUTOMOX_MCP_MODULES=devices,policies
 ```
 
-Available modules: `audit`, `audit_v2`, `devices`, `device_search`, `policies`, `policy_history`, `users`, `groups`, `events`, `reports`, `packages`, `webhooks`, `worklets`, `data_extracts`, `vuln_sync`, `compound`, `policy_windows`, `device_settings`
+Available modules: `audit`, `audit_v2`, `devices`, `device_search`, `policies`, `policy_history`, `users`, `groups`, `events`, `reports`, `packages`, `webhooks`, `worklets`, `data_extracts`, `vuln_sync`, `vulnerability_findings`, `compound`, `policy_windows`, `device_settings`, `splashtop`
 
 Both settings can be combined:
 

@@ -901,12 +901,11 @@ async def run_readonly_tools() -> None:
                 {"policy_uuid": policy_uuid, "exec_token": exec_token, "limit": 2},
             )
             record("policy_run_results", resp is not None, _count_or_err(resp))
+        elif policy_uuid:
+            # A policy that has never run has no exec_token: no data, not a failure.
+            record("policy_run_results", True, "skipped — no policy runs in org (OK)")
         else:
-            record(
-                "policy_run_results",
-                False,
-                f"skipped — policy_uuid={policy_uuid}, exec_token={exec_token}",
-            )
+            record("policy_run_results", False, "skipped — no policy_uuid")
 
         # ================================================================
         # Phase 3 tools (tests 35–49)
